@@ -62,10 +62,14 @@ To remove it, copy the `.ORG` files back. Use it only with Win32s 1.30c: the bui
   - NT 4.0 Calculator, Character Map, Clock, Minesweeper and File Manager;
   - NT 3.51 Program Manager and CMD.EXE with pipes;
   - Windows 95 CD Player and Media Player;
-  - the five Windows 95 OpenGL screen savers;
+  - the five Windows 95 OpenGL screen savers, with the patched Mesa OpenGL from [opengl-wfw311](https://github.com/jedixo/opengl-wfw311);
   - NT 3.51 NewShell Explorer (browsing; slow).
 - Tested in QEMU on WfW 3.11.
 - Known gaps are listed at the end of each README.TXT.
+
+## OpenGL
+
+W32SX supplies the calls OpenGL needs on Win32s (DIB sections, the pixel-format functions and `SwapBuffers`, `GetCurrentObject`, `WindowFromDC`), but not OpenGL itself. Microsoft's `OPENGL32.DLL` cannot run on Win32s. The OpenGL 1.5 implementation (Mesa 6.3.2, patched for Win32s), `WGLFONT.DLL` and the screen-saver patches are in a separate repository: [jedixo/opengl-wfw311](https://github.com/jedixo/opengl-wfw311).
 
 ## License
 
