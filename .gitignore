@@ -1,0 +1,12 @@
+# Win32s originals and everything built from them: never committed
+inputs/w32sx/*
+!inputs/w32sx/README.md
+inputs/extras/
+*.obj
+*.exe
+*.dll
+*.DLL
+*.lnk
+*.map
+*.res
+ports/w32sx/imps.asm

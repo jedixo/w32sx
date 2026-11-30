@@ -1,0 +1,10 @@
+#define A_PeekMessageA 0xB002598Eu
+#define A_GetMessageA 0xB002599Du
+#define A_WaitMessage 0xB002488Au
+#define A_Sleep 0xB0024670u
+#define A_PostQuitMessage 0xB0024F10u
+#define A_PostThreadMessageA 0xB0006D8Au
+#define A_ExitThread 0xB0006360u
+#define A_GetExitCodeThread 0xB0001100u
+#define A_WaitForSingleObject 0xB0006350u
+#define A_TlsGetValue 0xB000CA0Cu
