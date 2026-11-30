@@ -198,6 +198,22 @@ for rva, orig, name in PATCHES:
 P = pefile.PE(data=bytes(d))
 struct.pack_into('<I', d, oh + 64, P.generate_checksum())
 open(out, 'wb').write(d)
+# 5. W32SXK.DLL: Win32s's W32SKRNL.DLL (next to the W32SCOMB.DLL given; base 0xB00A0000, no
+#    relocations) with the failure of its import resolver (RVA 0x5134: sub eax,eax / pop esi /
+#    pop edi / leave / ret 14h) turned into a jump to P_MissingImport (verlie.c), which may
+#    bind the missing function to a thunk instead (COMPAT.INI)
+krnl = os.path.join(os.path.dirname(src), 'W32SKRNL.DLL')
+if os.path.exists(krnl):
+    K = pefile.PE(krnl)
+    assert K.OPTIONAL_HEADER.ImageBase == 0xB00A0000 and not K.OPTIONAL_HEADER.DATA_DIRECTORY[5].Size
+    kd = bytearray(K.__data__)
+    o = K.get_offset_from_rva(0x5134)
+    assert kd[o:o + 8] == bytes.fromhex('2bc05e5fc9c21400'), 'W32SKRNL.DLL is not Win32s 1.30c\'s'
+    tgt = 0xB0000000 + NEW_RVA - SECT + xexp['P_MissingImport']
+    kd[o:o + 5] = bytes([0xE9]) + struct.pack('<i', tgt - (0xB00A0000 + 0x5134 + 5))
+    struct.pack_into('<I', kd, K.OPTIONAL_HEADER.get_file_offset() + 64, pefile.PE(data=bytes(kd)).generate_checksum())
+    open(os.path.join(os.path.dirname(out), 'W32SXK.DLL'), 'wb').write(kd)
+    print('W32SXK: W32SKRNL.DLL with missing imports to P_MissingImport (%08X)' % tgt)
 print('W32SX: %d functions (%d through W32SXU), %d bytes of code and data; %d imports; image 0x%X of 0x%X' %
       (len(done), len(uth), vsize, len(imps), size_image, MAX_IMAGE))
 print(' '.join(sorted(done)))

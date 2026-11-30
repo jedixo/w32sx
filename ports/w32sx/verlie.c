@@ -65,6 +65,23 @@ static int vl_parse(LPCSTR s, VLENT *e)
     return 1;
 }
 
+/* [Defaults] Missing32= (default 1), read here (never inside Win32s's loader, where a call
+   into Win32s waits for the loader itself), at most every 2 seconds */
+static int miss_on = 1;
+static DWORD miss_t;
+static void miss_refresh(void)
+{
+    CHAR ini[MAX_PATH];
+    DWORD now = GetTickCount();
+    int n;
+    if (miss_t && now - miss_t < 2000) return;
+    miss_t = now | 1;
+    n = GetWindowsDirectoryA(ini, sizeof ini - 12);
+    if (n > 0 && ini[n - 1] != '\\') ini[n++] = '\\';
+    lstrcpyA(ini + n, "COMPAT.INI");
+    miss_on = GetPrivateProfileIntA("Defaults", "Missing32", 1, ini) != 0;
+}
+
 static VLENT *vl_get(void)
 {
     CHAR path[MAX_PATH], prof[300], ini[MAX_PATH];
@@ -72,6 +89,7 @@ static VLENT *vl_get(void)
     LPCSTR base, s;
     VLENT *e;
     int i, n;
+    miss_refresh();
     n = GetModuleFileNameA(NULL, path, sizeof path);
     if (n <= 0) path[0] = 0;
     for (s = path; *s; s++) h = (h ^ (BYTE)(*s | 32)) * 16777619u;
@@ -90,6 +108,84 @@ static VLENT *vl_get(void)
     if (!prof[0]) GetPrivateProfileStringA("Defaults", "Win32", "", prof, sizeof prof, ini);
     e->lie = vl_parse(prof, e);
     return e;
+}
+
+/* ---- functions the program imports that Win32s does not have ----
+   Win32s refuses to load a program (or DLL) whose imports name a function the DLL lacks
+   ("The procedure entry point ... could not be located"), often one the program only calls
+   on newer Windows. W32SXK.DLL (Win32s's W32SKRNL.DLL, patched by build.py) jumps from the
+   failure of its import resolver to P_MissingImport; unless COMPAT.INI has [Defaults]
+   Missing32=0 (as last read by miss_refresh: nothing may be called into Win32s from the
+   loader), the import is bound to a small thunk instead, and loading goes on. A call through that thunk says which
+   function is missing and ends the program (its arguments, and so how to return, are
+   unknown). */
+#define NMISS 96
+static BYTE misscode[NMISS][12];
+static CHAR missname[NMISS][32];
+static int nmiss;
+
+static void WINAPI vl_called(LPCSTR name)
+{
+    CHAR m[300], prog[MAX_PATH];
+    LPCSTR b, s;
+    if (!GetModuleFileNameA(NULL, prog, sizeof prog)) prog[0] = 0;
+    for (b = s = prog; *s; s++) if (*s == '\\' || *s == ':') b = s + 1;
+    lstrcpyA(m, b);
+    lstrcatA(m, " called ");
+    lstrcatA(m, name);
+    lstrcatA(m, ", which Windows for Workgroups (Win32s) does not have.\n\nThe program will now end. "
+                "Choose an older Windows version for it in Control Panel's Compatibility.");
+    MessageBoxA(NULL, m, "Compatibility", MB_OK | MB_ICONSTOP | MB_TASKMODAL);
+    ExitProcess(255);
+}
+
+DWORD WINAPI vl_missing(DWORD base, DWORD thunk)
+{
+    CHAR name[32];
+    BYTE *c;
+    int i;
+    if (!miss_on) return 0;
+    if (thunk & 0x80000000u) {
+        UINT v = thunk & 0xFFFF, k = 13;
+        lstrcpyA(name, "ordinal      ");
+        do name[--k] = (CHAR)('0' + v % 10); while ((v /= 10) && k > 8);
+        lstrcpyA(name + 8, name + k);
+    }
+    else lstrcpynA(name, (LPCSTR)(base + thunk + 2), sizeof name);
+    for (i = 0; i < nmiss; i++) if (!lstrcmpA(missname[i], name)) return (DWORD)misscode[i];
+    if (nmiss >= NMISS) return 0;
+    lstrcpyA(missname[nmiss], name);
+    c = misscode[nmiss];
+    c[0] = 0x68;                                        /* push offset name */
+    *(DWORD *)(c + 1) = (DWORD)missname[nmiss];
+    c[5] = 0xE8;                                        /* call vl_called (never returns) */
+    *(DWORD *)(c + 6) = (DWORD)vl_called - (DWORD)(c + 10);
+    return (DWORD)misscode[nmiss++];
+}
+
+/* entered by a jump from W32SKRNL's import resolver, in its frame: [ebp+10h] the
+   importing image's base, [ebp+14h] the thunk (hint/name RVA or ordinal | 80000000h),
+   [ebp+18h] where the address goes; esi and edi still pushed. Returns as it would. */
+void __declspec(naked) __cdecl P_MissingImport(void)
+{
+    _asm {
+        push dword ptr [ebp+14h]
+        push dword ptr [ebp+10h]
+        call vl_missing
+        or eax, eax
+        jz fail
+        mov ecx, [ebp+18h]
+        mov [ecx], eax
+        mov eax, 1
+        jmp done
+    fail:
+        xor eax, eax
+    done:
+        pop esi
+        pop edi
+        leave
+        ret 14h
+    }
 }
 
 DWORD XAPI W_GetVersion(VOID)

@@ -210,12 +210,109 @@ static LONG vhandle(const char *p, PHKEY r)
     return ERROR_SUCCESS;
 }
 
+/* ---- the version a program is told (COMPAT.INI, see W32SX's verlie.c), also in the
+   registry: HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion for an NT profile
+   (CurrentVersion, CurrentBuildNumber, CurrentBuild, CSDVersion, ProductName) and
+   ...\Windows\CurrentVersion for a Windows 9x one (VersionNumber, Version,
+   SubVersionNumber, ProductName). Other values come from WIN32REG.INI as before. ---- */
+static int vverkey(const char *p)
+{
+    if (!lstrcmpiA(p, "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion")) return 2;
+    if (!lstrcmpiA(p, "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion")) return 1;
+    return 0;
+}
+static void vfield(const char *s, int k, char *o, int n)
+{
+    int i = 0;
+    for (; k && *s; s++) if (*s == '|') k--;
+    while (*s && *s != '|' && i < n - 1) o[i++] = *s++;
+    o[i] = 0;
+}
+/* the program's profile when its platform is that of key kind k (1 9x, 2 NT) */
+static BOOL vprof(int k, char *prof, int n)
+{
+    char path[MAX_PATH], ini[MAX_PATH], f[8];
+    const char *b, *s;
+    int m;
+    prof[0] = 0;
+    if (!GetModuleFileNameA(NULL, path, sizeof path)) path[0] = 0;
+    for (b = s = path; *s; s++) if (*s == '\\' || *s == ':') b = s + 1;
+    m = GetWindowsDirectoryA(ini, MAX_PATH - 12);
+    if (m > 0 && ini[m - 1] != '\\') ini[m++] = '\\';
+    lstrcpyA(ini + m, "COMPAT.INI");
+    if (path[0]) GetPrivateProfileStringA("Programs", path, "", prof, n, ini);
+    if (!prof[0] && *b) GetPrivateProfileStringA("Programs", b, "", prof, n, ini);
+    if (!prof[0]) GetPrivateProfileStringA("Defaults", "Win32", "", prof, n, ini);
+    vfield(prof, 2, f, sizeof f);
+    return f[0] == (k == 2 ? '2' : '1');
+}
+/* the product name: the profile's name without its service pack ("Windows XP SP3" ->
+   "Microsoft Windows XP"); without "Microsoft " for the 9x Version value */
+static void vprodname(const char *prof, char *o, int ms)
+{
+    char nm[80];
+    int i;
+    vfield(prof, 0, nm, sizeof nm);
+    for (i = lstrlenA(nm); i > 3; i--)
+        if (nm[i - 1] == ' ' && (nm[i] == 'S' && nm[i + 1] == 'P' || !lstrcmpiA(nm + i, "Second Edition") ||
+                                 !lstrcmpiA(nm + i, "OSR2"))) { nm[i - 1] = 0; i = lstrlenA(nm) + 1; }
+    lstrcpyA(o, ms ? "Microsoft " : "");
+    lstrcatA(o, nm);
+}
+static BOOL vverval(const char *key, LPCSTR name, LPDWORD type, LPBYTE d, LPDWORD cb, LONG *r)
+{
+    char prof[300], v[96], ver[40];
+    int k = vverkey(key);
+    DWORD n;
+    if (!k || !name || !vprof(k, prof, sizeof prof)) return FALSE;
+    vfield(prof, 1, ver, sizeof ver);                   /* major.minor.build */
+    v[0] = 0;
+    if (k == 2) {
+        if (!lstrcmpiA(name, "CurrentVersion")) {
+            int i, dots = 0;
+            for (i = 0; ver[i] && i < 40; i++) { if (ver[i] == '.' && ++dots == 2) break; v[i] = ver[i]; }
+            v[i] = 0;
+        } else if (!lstrcmpiA(name, "CurrentBuildNumber") || !lstrcmpiA(name, "CurrentBuild")) {
+            const char *s = ver;
+            int dots = 0;
+            for (; *s && dots < 2; s++) if (*s == '.') dots++;
+            lstrcpyA(v, s);
+        } else if (!lstrcmpiA(name, "CSDVersion")) vfield(prof, 4, v, sizeof v);
+        else if (!lstrcmpiA(name, "ProductName")) vprodname(prof, v, 1);
+        else return FALSE;
+    } else {
+        if (!lstrcmpiA(name, "VersionNumber")) {       /* 4.10.2222: the minor in two digits */
+            const char *s = ver;
+            int i = 0;
+            while (*s && *s != '.') v[i++] = *s++;
+            if (*s == '.') { v[i++] = *s++; if (s[0] && s[1] == '.') v[i++] = '0'; }
+            while (*s && i < 40) v[i++] = *s++;
+            v[i] = 0;
+        } else if (!lstrcmpiA(name, "Version")) vprodname(prof, v, 0);
+        else if (!lstrcmpiA(name, "SubVersionNumber")) vfield(prof, 4, v, sizeof v);
+        else if (!lstrcmpiA(name, "ProductName")) vprodname(prof, v, 1);
+        else return FALSE;
+    }
+    if (!v[0] && lstrcmpiA(name, "SubVersionNumber")) { *r = ERROR_FILE_NOT_FOUND; return TRUE; }
+    n = (DWORD)lstrlenA(v) + 1;
+    if (type) *type = REG_SZ;
+    if (!d) *r = ERROR_SUCCESS;
+    else if (!cb || *cb < n) *r = ERROR_MORE_DATA;
+    else { memcpy(d, v, n); *r = ERROR_SUCCESS; }
+    if (cb) *cb = n;
+    return TRUE;
+}
+
 static LONG vopen(HKEY h, LPCSTR sub, PHKEY r)
 {
     char p[VPATH];
     if (!r) return ERROR_INVALID_PARAMETER;
     if (!vjoin(p, vroot(h), sub)) return ERROR_INVALID_PARAMETER;
-    if (!vexists(p)) return ERROR_FILE_NOT_FOUND;
+    if (!vexists(p)) {
+        char prof[300];
+        int k = vverkey(p);
+        if (!k || !vprof(k, prof, sizeof prof)) return ERROR_FILE_NOT_FOUND;   /* told it is there */
+    }
     return vhandle(p, r);
 }
 static LONG vcreatekey(HKEY h, LPCSTR sub, PHKEY r, LPDWORD disp)
@@ -344,9 +441,11 @@ static LONG vsetvalue(HKEY h, LPCSTR name, DWORD type, CONST BYTE *d, DWORD cb)
 }
 static LONG vqueryvalue(HKEY h, LPCSTR name, LPDWORD type, LPBYTE d, LPDWORD cb)
 {
-    char *b = ualloc(32800), *p;
+    char *b, *p;
     DWORD t = 0, n = 0, i;
     LONG r;
+    if (vverval(vroot(h), name, type, d, cb, &r)) return r;
+    b = ualloc(32800);
     if (!b) return ERROR_NOT_ENOUGH_MEMORY;
     if (!vgets(vroot(h), ventry(name), b, 32768) || !b[0]) {
         ufree(b);
