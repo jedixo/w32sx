@@ -72,7 +72,7 @@ To remove it, copy the `.ORG` files back. Use it only with Win32s 1.30c: the bui
 W32SX answers `GetVersion` and `GetVersionExA` per program from `WINDOWS\COMPAT.INI` (`ports/w32sx/verlie.c`). W32SXU's `GetVersionExW` is built on the latter. So a chosen program can be told, for example, that it runs on Windows XP SP3 (NT 5.1.2600), including the `OSVERSIONINFOEX` fields: service pack, suite and product type.
 - **Format:** `[Programs] PROG.EXE=name|major.minor.build|platform|sp|CSD|suite|type|win16|dos`, and `[Defaults] Win32=`.
 - **Everything else:** programs not listed get Win32s's own answer, unchanged.
-- **The rest of the tool:** the remastered WfW 3.11 CD's `COMPAT.CPL` writes this file, and its `COMPATHK.EXE` does the same for 16-bit programs.
+- **The rest of the tool:** [compat-wfw311](https://github.com/jedixo/compat-wfw311)'s `COMPAT.CPL` (Control Panel) writes this file, and its `COMPATHK.EXE` does the same for 16-bit programs.
 - **Registry:** W32SXU's registry answers `...\Windows NT\CurrentVersion` and `...\Windows\CurrentVersion` from the same profile.
 - **Functions Win32s lacks:** Win32s refuses to load a program that imports one. If `W32SKRNL.DLL` from Win32s 1.30c is in `inputs/w32sx/` too, the build also writes `W32SXK.DLL`. That is W32SKRNL with its import resolver's failure turned into a jump to W32SX, which binds the function to a thunk; a call to it then names the missing function and ends the program. Install it over `WIN32S\W32SKRNL.DLL`; it contains Microsoft's code, so it is never in this repository. `[Defaults] Missing32=0` turns it off.
 
