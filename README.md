@@ -67,6 +67,13 @@ To remove it, copy the `.ORG` files back. Use it only with Win32s 1.30c: the bui
 - Tested in QEMU on WfW 3.11.
 - Known gaps are listed at the end of each README.TXT.
 
+## Windows version per program
+
+W32SX answers `GetVersion` and `GetVersionExA` per program from `WINDOWS\COMPAT.INI` (`ports/w32sx/verlie.c`). W32SXU's `GetVersionExW` is built on the latter. So a chosen program can be told, for example, that it runs on Windows XP SP3 (NT 5.1.2600), including the `OSVERSIONINFOEX` fields: service pack, suite and product type.
+- **Format:** `[Programs] PROG.EXE=name|major.minor.build|platform|sp|CSD|suite|type|win16|dos`, and `[Defaults] Win32=`.
+- **Everything else:** programs not listed get Win32s's own answer, unchanged.
+- **The rest of the tool:** the remastered WfW 3.11 CD's `COMPAT.CPL` writes this file, and its `COMPATHK.EXE` does the same for 16-bit programs.
+
 ## OpenGL
 
 W32SX supplies the calls OpenGL needs on Win32s (DIB sections, the pixel-format functions and `SwapBuffers`, `GetCurrentObject`, `WindowFromDC`), but not OpenGL itself. Microsoft's `OPENGL32.DLL` cannot run on Win32s. The OpenGL 1.5 implementation (Mesa 6.3.2, patched for Win32s), `WGLFONT.DLL` and the screen-saver patches are in a separate repository: [jedixo/opengl-wfw311](https://github.com/jedixo/opengl-wfw311).

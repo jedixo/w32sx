@@ -316,14 +316,19 @@ HRSRC UAPI U_FindResourceExW(HMODULE h, LPCWSTR t, LPCWSTR n, WORD lang)
     return r;
 }
 
+/* OSVERSIONINFOW, or OSVERSIONINFOEXW (284 bytes: service pack, suite, product type
+   after the CSD string); W32SX's GetVersionExA answers both (COMPAT.INI) */
 BOOL UAPI U_GetVersionExW(LPOSVERSIONINFOW w)
 {
-    OSVERSIONINFOA a;
-    a.dwOSVersionInfoSize = sizeof a;
-    if (!GetVersionExA(&a)) return FALSE;
-    w->dwMajorVersion = a.dwMajorVersion; w->dwMinorVersion = a.dwMinorVersion;
-    w->dwBuildNumber = a.dwBuildNumber; w->dwPlatformId = a.dwPlatformId;
-    a2wb(a.szCSDVersion, -1, w->szCSDVersion, 128);
+    struct { OSVERSIONINFOA a; WORD spmaj, spmin, suite; BYTE ptype, rsv; } x;
+    int ex = w->dwOSVersionInfoSize == sizeof(OSVERSIONINFOW) + 8;
+    if (!ex && w->dwOSVersionInfoSize != sizeof(OSVERSIONINFOW)) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return FALSE; }
+    x.a.dwOSVersionInfoSize = ex ? sizeof x : sizeof x.a;
+    if (!GetVersionExA(&x.a)) return FALSE;
+    w->dwMajorVersion = x.a.dwMajorVersion; w->dwMinorVersion = x.a.dwMinorVersion;
+    w->dwBuildNumber = x.a.dwBuildNumber; w->dwPlatformId = x.a.dwPlatformId;
+    a2wb(x.a.szCSDVersion, -1, w->szCSDVersion, 128);
+    if (ex) memcpy(w + 1, &x.spmaj, 8);
     return TRUE;
 }
 

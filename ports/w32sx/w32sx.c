@@ -1702,6 +1702,7 @@ UINT XAPI W_GetOutlineTextMetricsA(HDC dc, UINT cb, LPOUTLINETEXTMETRICA p)
 }
 
 #include "dibsect.c"
+#include "verlie.c"
 
 /* ------------------------------------------------------------------ clipboard */
 
