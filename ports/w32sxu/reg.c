@@ -11,7 +11,7 @@
      named values of any type (WIN32REG.INI); W32SX's wrappers of the ANSI
      functions send their keys there (H_Reg...A);
    - HKEY_CLASSES_ROOT stays REG.DAT: the unnamed value (name NULL or "") is a
-     key's string, named values do not exist;
+     key's string; named values are vreg.c's (WIN32CR.INI);
    - the Ex forms ignore options, access masks, classes and times. */
 
 #include "vreg.c"
@@ -163,7 +163,7 @@ static LONG wout(LPCSTR a, DWORD an, LPBYTE d, LPDWORD cb)
 LONG UAPI U_RegQueryValueExW(HKEY h, LPCWSTR name, LPDWORD res, LPDWORD type, LPBYTE data, LPDWORD cb)
 {
     (void)res;
-    if (isvkey(h)) {
+    if (isvkey(h) || !unnamed(name)) {
         LPSTR a = wa(name);
         DWORD t, n = 0;
         LONG e = vqueryvalue(h, a, &t, NULL, &n);
@@ -184,7 +184,6 @@ LONG UAPI U_RegQueryValueExW(HKEY h, LPCWSTR name, LPDWORD res, LPDWORD type, LP
         return e;
     } else {
         LONG l, e;
-        if (!unnamed(name)) return ERROR_FILE_NOT_FOUND;
         l = cb ? (LONG)*cb : 0;
         e = U_RegQueryValueW(h, NULL, (LPWSTR)data, cb ? &l : NULL);
         if (type) *type = REG_SZ;
@@ -195,7 +194,7 @@ LONG UAPI U_RegQueryValueExW(HKEY h, LPCWSTR name, LPDWORD res, LPDWORD type, LP
 LONG UAPI U_RegSetValueExW(HKEY h, LPCWSTR name, DWORD res, DWORD type, CONST BYTE *data, DWORD cb)
 {
     (void)res;
-    if (isvkey(h)) {
+    if (isvkey(h) || !unnamed(name)) {
         LPSTR a = wa(name);
         LONG e;
         if (strtype(type)) {
@@ -211,22 +210,51 @@ LONG UAPI U_RegSetValueExW(HKEY h, LPCWSTR name, DWORD res, DWORD type, CONST BY
         ufree(a);
         return e;
     }
-    if (!unnamed(name) || (type != REG_SZ && type != REG_EXPAND_SZ)) return ERROR_ACCESS_DENIED;
+    if (type != REG_SZ && type != REG_EXPAND_SZ) return ERROR_ACCESS_DENIED;
     return U_RegSetValueW(h, NULL, REG_SZ, (LPCWSTR)data, 0);
 }
 
-/* values: none named in HKEY_CLASSES_ROOT; the other trees' are vreg.c's */
+/* does a REG.DAT key have its unnamed string? */
+static BOOL crdef(HKEY h)
+{
+    char a[8];
+    LONG n = sizeof a, e;
+    a[0] = 0;
+    e = RegQueryValueA(h, NULL, a, &n);
+    return (e == ERROR_SUCCESS && a[0]) || (e != ERROR_SUCCESS && n > 1);
+}
+/* the i-th value's name: in HKEY_CLASSES_ROOT the unnamed one first, then vreg.c's named ones */
+static LONG enumname(HKEY h, DWORD i, char *n, DWORD cch, DWORD *len)
+{
+    if (!isvkey(h) && crdef(h)) {
+        if (i == 0) {
+            if (len) *len = 0;
+            if (!n || !cch) return ERROR_MORE_DATA;
+            n[0] = 0;
+            return ERROR_SUCCESS;
+        }
+        i--;
+    }
+    return venumname(h, i, n, cch, len);
+}
 LONG UAPI U_RegEnumValueA(HKEY h, DWORD i, LPSTR n, LPDWORD cn, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cd)
 {
     DWORD k = 0;
     LONG e;
     (void)res;
-    if (!isvkey(h)) return ERROR_NO_MORE_ITEMS;
-    e = venumname(h, i, n, cn ? *cn : 0, &k);
+    e = enumname(h, i, n, cn ? *cn : 0, &k);
     if (e == ERROR_MORE_DATA) { if (cn) *cn = k + 1; return e; }
     if (e != ERROR_SUCCESS) return e;
     if (cn) *cn = k;
     if (!d && !cd && !t) return ERROR_SUCCESS;
+    if (!isvkey(h) && !k) {                             /* REG.DAT's own */
+        LONG l = cd ? (LONG)*cd : 0;
+        if (t) *t = REG_SZ;
+        if (!cd) return ERROR_SUCCESS;
+        e = RegQueryValueA(h, NULL, (LPSTR)d, &l);
+        *cd = (DWORD)l;
+        return e;
+    }
     return vqueryvalue(h, n, t, d, cd);
 }
 LONG UAPI U_RegEnumValueW(HKEY h, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD cd)
@@ -235,8 +263,7 @@ LONG UAPI U_RegEnumValueW(HKEY h, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD res, LP
     DWORD k = 0;
     LONG e;
     (void)res;
-    if (!isvkey(h)) return ERROR_NO_MORE_ITEMS;
-    e = venumname(h, i, a, sizeof a, &k);
+    e = enumname(h, i, a, sizeof a, &k);
     if (e != ERROR_SUCCESS) return e;
     if (!n || !cn || *cn <= k) { if (cn) *cn = k + 1; return ERROR_MORE_DATA; }
     a2wb(a, k + 1, n, *cn);
@@ -249,25 +276,28 @@ LONG UAPI U_RegEnumValueW(HKEY h, DWORD i, LPWSTR n, LPDWORD cn, LPDWORD res, LP
     }
     return e;
 }
-LONG UAPI U_RegDeleteValueA(HKEY h, LPCSTR n) { return isvkey(h) ? vdelvalue(h, n) : ERROR_FILE_NOT_FOUND; }
+static LONG delvalue(HKEY h, LPCSTR n)
+{
+    if (isvkey(h) || (n && *n)) return vdelvalue(h, n);
+    return crdef(h) ? RegSetValueA(h, NULL, REG_SZ, "", 0) : ERROR_FILE_NOT_FOUND;
+}
+LONG UAPI U_RegDeleteValueA(HKEY h, LPCSTR n) { return delvalue(h, n); }
 LONG UAPI U_RegDeleteValueW(HKEY h, LPCWSTR n)
 {
     LPSTR a;
     LONG e;
-    if (!isvkey(h)) return ERROR_FILE_NOT_FOUND;
     a = wa(n);
-    e = vdelvalue(h, a);
+    e = delvalue(h, a);
     ufree(a);
     return e;
 }
 
-/* RegQueryInfoKey: the subkeys counted; in HKEY_CLASSES_ROOT one value at
-   most, unnamed */
+/* RegQueryInfoKey: the subkeys counted; in HKEY_CLASSES_ROOT the unnamed value
+   and vreg.c's named ones */
 static LONG keyinfo(HKEY h, LPDWORD nsub, LPDWORD maxsub, LPDWORD nval, LPDWORD maxval, LPDWORD maxdata)
 {
     char a[MAX_PATH];
-    DWORD i, m = 0;
-    LONG n = sizeof a;
+    DWORD i, m = 0, nv, mv, md, l;
     if (isvkey(h)) return vinfo(h, nsub, maxsub, nval, maxval, maxdata);
     for (i = 0; enumkey(h, i, a, sizeof a) == ERROR_SUCCESS; i++) {
         DWORD l = lstrlenA(a);
@@ -275,14 +305,17 @@ static LONG keyinfo(HKEY h, LPDWORD nsub, LPDWORD maxsub, LPDWORD nval, LPDWORD 
     }
     if (nsub) *nsub = i;
     if (maxsub) *maxsub = m;
-    if (RegQueryValueA(h, NULL, a, &n) == ERROR_SUCCESS && a[0]) {
-        if (nval) *nval = 1;
-        if (maxdata) *maxdata = lstrlenA(a) * 2 + 2;
-    } else {
-        if (nval) *nval = 0;
-        if (maxdata) *maxdata = 0;
+    vvalinfo(h, &nv, &mv, &md);
+    if (crdef(h)) {
+        LONG n = 0;
+        nv++;
+        RegQueryValueA(h, NULL, NULL, &n);
+        l = (DWORD)n * 2;
+        if (l > md) md = l;
     }
-    if (maxval) *maxval = 0;
+    if (nval) *nval = nv;
+    if (maxval) *maxval = mv;
+    if (maxdata) *maxdata = md;
     return ERROR_SUCCESS;
 }
 LONG UAPI U_RegQueryInfoKeyA(HKEY h, LPSTR cls, LPDWORD ccls, LPDWORD res, LPDWORD nsub, LPDWORD maxsub,

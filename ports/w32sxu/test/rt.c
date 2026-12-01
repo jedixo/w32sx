@@ -175,6 +175,54 @@ void __stdcall start(void)
         ck(e == 0, "key with large value deleted e=%ld", e, 0);
     }
 
+    /* HKEY_CLASSES_ROOT: named values (W32SXU's WIN32CR.INI beside REG.DAT) */
+    {
+        HKEY k2;
+        WCHAR wb[40];
+        char nm[40];
+        DWORD d, cn;
+        RegDeleteKeyA(HKEY_CLASSES_ROOT, "RTestCls");
+        e = RegCreateKeyA(HKEY_CLASSES_ROOT, "RTestCls\\Sub", &k);
+        e |= RegSetValueExA(k, "Thread", 0, REG_SZ, (CONST BYTE *)"Apartment", 10);
+        ck(e == 0, "HKCR named value set e=%ld", e, 0);
+        d = 0x12345678;
+        e = RegSetValueExW(k, L"Flags", 0, REG_DWORD, (CONST BYTE *)&d, 4);
+        ck(e == 0, "HKCR named DWORD set (W) e=%ld", e, 0);
+        e = RegSetValueA(HKEY_CLASSES_ROOT, "RTestCls\\Sub", REG_SZ, "default", 7);
+        ck(e == 0, "HKCR default set e=%ld", e, 0);
+        RegCloseKey(k);
+        e = RegOpenKeyA(HKEY_CLASSES_ROOT, "RTestCls", &k2);
+        e |= RegOpenKeyExW(k2, L"Sub", 0, KEY_READ, &k);      /* through its parent */
+        cb = sizeof wb;
+        e |= RegQueryValueExW(k, L"Thread", NULL, &t, (LPBYTE)wb, &cb);
+        ck(e == 0 && t == REG_SZ && cb == 20 && wb[0] == 'A' && wb[8] == 't', "HKCR named back e=%ld cb=%lu", e, cb);
+        cb = 4; d = 0;
+        e = RegQueryValueExA(k, "Flags", NULL, &t, (LPBYTE)&d, &cb);
+        ck(e == 0 && t == REG_DWORD && d == 0x12345678, "HKCR named DWORD back e=%ld %08lX", e, d);
+        cb = 4;
+        e = RegQueryValueExA(k, "None", NULL, &t, (LPBYTE)&d, &cb);
+        ck(e == ERROR_FILE_NOT_FOUND, "HKCR absent value e=%ld", e, 0);
+        for (i = 0; i < 8; i++) {
+            cn = sizeof nm;
+            if (RegEnumValueA(k, i, nm, &cn, NULL, &t, NULL, NULL) != ERROR_SUCCESS) break;
+            lg(nm[0] ? nm : "(default)", 0, 0);
+        }
+        ck(i == 3, "HKCR 3 values enumerated (%lu)", i, 0);
+        cb = 0;
+        e = RegQueryInfoKeyA(k, NULL, NULL, NULL, NULL, NULL, NULL, &cb, NULL, NULL, NULL, NULL);
+        ck(e == 0 && cb == 3, "HKCR QueryInfoKey e=%ld values %lu", e, cb);
+        cb = 1;
+        e = RegDeleteValueA(k, "Thread");
+        ck(e == 0 && RegQueryValueExA(k, "Thread", NULL, &t, NULL, &cb) == ERROR_FILE_NOT_FOUND, "HKCR named deleted e=%ld", e, 0);
+        RegCloseKey(k);
+        RegCloseKey(k2);
+        e = RegDeleteKeyA(HKEY_CLASSES_ROOT, "RTestCls");
+        e |= RegCreateKeyA(HKEY_CLASSES_ROOT, "RTestCls\\Sub", &k);
+        ck(e == 0 && RegQueryValueExA(k, "Flags", NULL, &t, NULL, &cb) == ERROR_FILE_NOT_FOUND, "HKCR key deleted with its values e=%ld", e, 0);
+        RegCloseKey(k);
+        RegDeleteKeyA(HKEY_CLASSES_ROOT, "RTestCls");
+    }
+
     /* handles are released */
     for (i = 0; i < 200; i++) {
         if (RegOpenKeyA(HKEY_CURRENT_USER, "Software\\RTest", &k)) break;

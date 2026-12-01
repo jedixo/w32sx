@@ -162,9 +162,23 @@ HKEY_USERS - in WINDOWS\WIN32REG.INI:
     Size=4:40010000                           a named value
     Groups=3:*R0001A2F.DAT                    over 512 bytes: in WIN32REG\
 Keys of these trees have handles 0xC1E00000 + n; W32SX's wrappers of the
-ANSI functions send them here. HKEY_CLASSES_ROOT stays in REG.DAT, where
-named values do not exist. Security is accepted and ignored; change
-notification is never signalled. Test: TEST\RT.C (41 checks).
+ANSI functions send them here. HKEY_CLASSES_ROOT stays in REG.DAT; the named
+values it cannot hold (EditFlags, NeverShowExt, ThreadingModel ...) are in
+WINDOWS\WIN32CR.INI, sections [HKCR\key]: W32SX's wrappers note which key a
+REG.DAT handle is, and a deleted key's values go with it. Security is accepted
+and ignored; change notification is never signalled. Test: TEST\RT.C (51
+checks).
+
+Long file names
+---------------
+The disk has 8.3 names, Unicode programs long ones (LFN.C): a file or folder
+whose name is not 8.3 gets an 8.3 alias as VFAT would give it (PROGRA~1.LNK),
+and its long name a line in a hidden LONGNAME.W32 in the same folder. The wide
+file functions (CreateFileW, FindFirstFileW ..., also the profile functions,
+LoadLibraryW and CreateProcessW's command line) turn long paths into aliases
+and back; paths of 8.3 names only go straight to Windows. GetVolumeInformationW
+says 255 characters (not for network drives and CDs). ANSI, 16-bit and MS-DOS
+programs see the aliases. Test: TEST\LT.C.
 
 Icons and windows: CreateIconFromResource(Ex) and LookupIconIdFromDirectory
 (Ex) (ICON.C), TileChildWindows and CascadeChildWindows. LoadLibraryW/ExW

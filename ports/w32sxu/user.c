@@ -264,6 +264,12 @@ BOOL UAPI U_PostThreadMessageW(DWORD id, UINT m, WPARAM w, LPARAM l)
     }
     return PostThreadMessageA(id, m, w, l);
 }
+BOOL UAPI U_SendMessageCallbackW(HWND h, UINT m, WPARAM w, LPARAM l, SENDASYNCPROC cb, DWORD data)
+{
+    LRESULT r = U_SendMessageW(h, m, w, l);
+    if (cb) cb(h, m, data, r);
+    return TRUE;
+}
 
 LRESULT UAPI U_SendMessageTimeoutW(HWND h, UINT m, WPARAM w, LPARAM l, UINT fl, UINT ms, LPDWORD res)
 {
@@ -398,6 +404,14 @@ static const BYTE *menuex_items(HMENU m, const BYTE *p)
             p += 4;                                       /* help ID */
             p = menuex_items(sub, p);
             AppendMenuA(m, fl | MF_POPUP | MF_STRING, (UINT)sub, a);
+            if (id) {                                     /* a popup's ID: W32SX keeps it */
+                MENUITEMINFOA mi;
+                memset(&mi, 0, sizeof mi);
+                mi.cbSize = sizeof mi;
+                mi.fMask = MIIM_ID;
+                mi.wID = id;
+                SetMenuItemInfoA(m, GetMenuItemCount(m) - 1, TRUE, &mi);
+            }
         } else if (type & MFT_SEPARATOR) {
             AppendMenuA(m, MF_SEPARATOR, 0, NULL);
         } else if (type & MFT_BITMAP) {

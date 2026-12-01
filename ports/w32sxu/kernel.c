@@ -207,7 +207,7 @@ BOOL UAPI U_TerminateProcess(HANDLE h, UINT code)
 BOOL UAPI U_CreateProcessW(LPCWSTR app, LPWSTR cmd, LPSECURITY_ATTRIBUTES pa, LPSECURITY_ATTRIBUTES ta,
                            BOOL inh, DWORD fl, LPVOID env, LPCWSTR dir, LPSTARTUPINFOW si, LPPROCESS_INFORMATION pi)
 {
-    LPSTR a = wa(app), c = wa(cmd), d = wa(dir);
+    LPSTR a = wpa(app), c = lcmd(cmd), d = wpa(dir);
     STARTUPINFOA s;
     BOOL r;
     memcpy(&s, si, sizeof s);
@@ -277,7 +277,7 @@ static HMODULE w32only(HMODULE r)
 }
 HMODULE UAPI U_LoadLibraryW(LPCWSTR n)
 {
-    LPSTR a = wa(n);
+    LPSTR a = wpa(n);
     UINT em;
     HMODULE r;
     if (notpe(a)) { ufree(a); SetLastError(ERROR_BAD_EXE_FORMAT); return NULL; }
@@ -289,7 +289,7 @@ HMODULE UAPI U_LoadLibraryW(LPCWSTR n)
 }
 HMODULE UAPI U_LoadLibraryExW(LPCWSTR n, HANDLE f, DWORD fl)
 {
-    LPSTR a = wa(n);
+    LPSTR a = wpa(n);
     UINT em;
     HMODULE r;
     if (notpe(a)) { ufree(a); SetLastError(ERROR_BAD_EXE_FORMAT); return NULL; }
@@ -308,6 +308,26 @@ HRSRC UAPI U_FindResourceW(HMODULE h, LPCWSTR n, LPCWSTR t)
     return r;
 }
 
+typedef struct { BOOL (CALLBACK *fn)(HMODULE, LPCWSTR, LPWSTR, LONG); LPCWSTR type; LONG l; } ERN;
+static BOOL CALLBACK ern(HMODULE h, LPCSTR t, LPSTR n, LONG l)
+{
+    ERN *e = (ERN *)l;
+    LPWSTR w = aw(n);
+    BOOL r = e->fn(h, e->type, w, e->l);
+    (void)t;
+    ufree(w);
+    return r;
+}
+BOOL UAPI U_EnumResourceNamesW(HMODULE h, LPCWSTR t, ENUMRESNAMEPROC fn, LONG l)
+{
+    ERN e;
+    LPSTR a = wa(t);
+    BOOL r;
+    e.fn = (BOOL (CALLBACK *)(HMODULE, LPCWSTR, LPWSTR, LONG))fn; e.type = t; e.l = l;
+    r = EnumResourceNamesA(h, a, (ENUMRESNAMEPROC)ern, (LONG)&e);
+    ufree(a);
+    return r;
+}
 HRSRC UAPI U_FindResourceExW(HMODULE h, LPCWSTR t, LPCWSTR n, WORD lang)
 {
     LPSTR a = wa(t), b = wa(n);
@@ -363,9 +383,7 @@ static void slog(const char *tag, LPCSTR v)
 HANDLE UAPI U_FindFirstFileW(LPCWSTR n, LPWIN32_FIND_DATAW w)
 {
     WIN32_FIND_DATAA a;
-    LPSTR s = wa(n);
-    HANDLE r = FindFirstFileA(s, &a);
-    ufree(s);
+    HANDLE r = lfirst(n, &a);
     if (r != INVALID_HANDLE_VALUE) fd_a2w(&a, w);
     return r;
 }
@@ -373,27 +391,50 @@ HANDLE UAPI U_FindFirstFileW(LPCWSTR n, LPWIN32_FIND_DATAW w)
 BOOL UAPI U_FindNextFileW(HANDLE h, LPWIN32_FIND_DATAW w)
 {
     WIN32_FIND_DATAA a;
-    if (!FindNextFileA(h, &a)) return FALSE;
+    if (!lnext(h, &a)) return FALSE;
     fd_a2w(&a, w);
     return TRUE;
 }
 
-#define PATH1(fn, call) \
-    BOOL UAPI U_##fn(LPCWSTR n) { char a[MAX_PATH]; w2ab(n, -1, a, sizeof a); return call; }
-PATH1(DeleteFileW, DeleteFileA(a))
-PATH1(RemoveDirectoryW, RemoveDirectoryA(a))
-PATH1(SetCurrentDirectoryW, SetCurrentDirectoryA(a))
+BOOL UAPI U_DeleteFileW(LPCWSTR n)
+{
+    char a[MAX_PATH];
+    if (!lpath(n, a, 0) || !DeleteFileA(a)) return FALSE;
+    lgone(a);
+    return TRUE;
+}
+BOOL UAPI U_RemoveDirectoryW(LPCWSTR n)
+{
+    char a[MAX_PATH];
+    if (!lpath(n, a, 0)) return FALSE;
+    lempty(a);
+    if (!RemoveDirectoryA(a)) return FALSE;
+    lgone(a);
+    return TRUE;
+}
+BOOL UAPI U_SetCurrentDirectoryW(LPCWSTR n) { char a[MAX_PATH]; return lpath(n, a, 0) && SetCurrentDirectoryA(a); }
 
-BOOL UAPI U_CreateDirectoryW(LPCWSTR n, LPSECURITY_ATTRIBUTES sa) { char a[MAX_PATH]; w2ab(n, -1, a, sizeof a); return CreateDirectoryA(a, sa); }
+BOOL UAPI U_CreateDirectoryW(LPCWSTR n, LPSECURITY_ATTRIBUTES sa)
+{
+    char a[MAX_PATH];
+    BOOL r;
+    if (!lpath(n, a, 1)) return FALSE;
+    r = CreateDirectoryA(a, sa);
+    ldone(r);
+    return r;
+}
 BOOL UAPI U_CreateDirectoryExW(LPCWSTR t, LPCWSTR n, LPSECURITY_ATTRIBUTES sa) { (void)t; return U_CreateDirectoryW(n, sa); }
 BOOL UAPI U_CreateDirectoryExA(LPCSTR t, LPCSTR n, LPSECURITY_ATTRIBUTES sa) { (void)t; return CreateDirectoryA(n, sa); }
-BOOL UAPI U_SetFileAttributesW(LPCWSTR n, DWORD f) { char a[MAX_PATH]; w2ab(n, -1, a, sizeof a); return SetFileAttributesA(a, f); }
+BOOL UAPI U_SetFileAttributesW(LPCWSTR n, DWORD f) { char a[MAX_PATH]; return lpath(n, a, 0) && SetFileAttributesA(a, f); }
 
 BOOL UAPI U_CopyFileW(LPCWSTR s, LPCWSTR d, BOOL fail)
 {
     char a[MAX_PATH], b[MAX_PATH];
-    w2ab(s, -1, a, sizeof a); w2ab(d, -1, b, sizeof b);
-    return CopyFileA(a, b, fail);
+    BOOL r;
+    if (!lpath(s, a, 0) || !lpath(d, b, 1)) return FALSE;
+    r = CopyFileA(a, b, fail);
+    ldone(r);
+    return r;
 }
 
 BOOL UAPI U_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl)
@@ -412,18 +453,71 @@ BOOL UAPI U_MoveFileExA(LPCSTR s, LPCSTR d, DWORD fl)
 BOOL UAPI U_MoveFileExW(LPCWSTR s, LPCWSTR d, DWORD fl)
 {
     char a[MAX_PATH], b[MAX_PATH];
-    w2ab(s, -1, a, sizeof a); w2ab(d, -1, b, sizeof b);
-    return U_MoveFileExA(a, d ? b : NULL, fl);
+    BOOL r;
+    if (!lpath(s, a, 0) || (d && !lpath(d, b, 1))) return FALSE;
+    r = U_MoveFileExA(a, d ? b : NULL, fl);
+    if (r && (!d || lstrcmpiA(a, b))) {
+        if (d) ldone(TRUE);
+        lgone(a);
+    } else lnew.alias[0] = 0;
+    return r;
 }
 BOOL UAPI U_MoveFileW(LPCWSTR s, LPCWSTR d) { return U_MoveFileExW(s, d, MOVEFILE_COPY_ALLOWED); }
 
+/* the full path of one with long names: GetFullPathNameA is MS-DOS's, so here as
+   text (the current directory, "." and ".." worked out) */
+static DWORD fullpath(LPCSTR a, LPSTR o)
+{
+    char cd[MAX_PATH];
+    int i = 0, j, k;
+    cd[0] = 0;
+    GetCurrentDirectoryA(sizeof cd, cd);
+    if (a[0] && a[1] == ':') {
+        o[0] = lup(a[0]); i = 2;
+        if (lup(cd[0]) != o[0]) cd[2] = 0;             /* another drive: its root */
+    } else o[0] = cd[0];
+    o[1] = ':';
+    k = 2;
+    if (!lsep(a[i])) {
+        lstrcpyA(o + 2, cd[0] && cd[2] ? cd + 2 : "");
+        k = lstrlenA(o);
+        while (k > 2 && lsep(o[k - 1])) k--;
+    }
+    while (a[i]) {
+        while (lsep(a[i])) i++;
+        for (j = i; a[j] && !lsep(a[j]); j++) ;
+        if (j - i == 2 && a[i] == '.' && a[i + 1] == '.') {
+            while (k > 2 && !lsep(o[k - 1])) k--;
+            if (k > 2) k--;
+        } else if (j > i && !(j - i == 1 && a[i] == '.')) {
+            if (k + j - i + 1 >= MAX_PATH) return 0;
+            o[k++] = '\\';
+            memcpy(o + k, a + i, j - i); k += j - i;
+        }
+        i = j;
+    }
+    if (k == 2) o[k++] = '\\';
+    o[k] = 0;
+    return k;
+}
+static BOOL all83(LPCSTR a)
+{
+    int i = 0, j;
+    if (a[0] && a[1] == ':') i = 2;
+    for (; a[i]; i = j) {
+        while (lsep(a[i])) i++;
+        for (j = i; a[j] && !lsep(a[j]); j++) ;
+        if (j > i && !n83(a + i, j - i)) return FALSE;
+    }
+    return TRUE;
+}
 DWORD UAPI U_GetFullPathNameW(LPCWSTR n, DWORD cch, LPWSTR b, LPWSTR *part)
 {
     char a[MAX_PATH], o[MAX_PATH];
     LPSTR p;
     DWORD r;
     w2ab(n, -1, a, sizeof a);
-    r = GetFullPathNameA(a, sizeof o, o, &p);
+    r = all83(a) || (a[0] == '\\' && a[1] == '\\') ? GetFullPathNameA(a, sizeof o, o, &p) : fullpath(a, o);
     if (!r || r >= sizeof o) return 0;
     r = retw(o, r, b, cch);
     if (part && b && r < cch) {
@@ -438,7 +532,7 @@ DWORD UAPI U_GetShortPathNameW(LPCWSTR n, LPWSTR b, DWORD cch)
 {
     char a[MAX_PATH], o[MAX_PATH];
     DWORD r;
-    w2ab(n, -1, a, sizeof a);
+    if (!lpath(n, a, 0)) return 0;
     r = GetShortPathNameA(a, o, sizeof o);
     if (!r || r >= sizeof o) return 0;
     return retw(o, r, b, cch);
@@ -455,7 +549,8 @@ UINT UAPI U_GetTempFileNameW(LPCWSTR p, LPCWSTR pre, UINT u, LPWSTR b)
 {
     char a[MAX_PATH], c[16], o[MAX_PATH];
     UINT r;
-    w2ab(p, -1, a, sizeof a); w2ab(pre, -1, c, sizeof c);
+    if (!lpath(p, a, 0)) return 0;
+    w2ab(pre, -1, c, sizeof c);
     r = GetTempFileNameA(a, c, u, o);
     if (r) a2wb(o, -1, b, MAX_PATH);
     return r;
@@ -466,7 +561,7 @@ UINT UAPI U_GetDriveTypeW(LPCWSTR n) { char a[MAX_PATH]; w2ab(n, -1, a, sizeof a
 BOOL UAPI U_GetDiskFreeSpaceW(LPCWSTR n, LPDWORD s, LPDWORD b, LPDWORD f, LPDWORD t)
 {
     char a[MAX_PATH];
-    w2ab(n, -1, a, sizeof a);
+    if (n && !lpath(n, a, 0)) return FALSE;
     return GetDiskFreeSpaceA(n ? a : NULL, s, b, f, t);
 }
 
@@ -526,15 +621,32 @@ BOOL UAPI U_GetVolumeInformationW(LPCWSTR root, LPWSTR vol, DWORD nv, LPDWORD se
                                   LPDWORD fl, LPWSTR fs, DWORD nfs)
 {
     char r[MAX_PATH], v[MAX_PATH], f[64];
+    DWORD spc, bps, fc, tc;
     BOOL ok;
     w2ab(root, -1, r, sizeof r);
     ok = GetVolumeInformationA(root ? r : NULL, v, sizeof v, ser, len, fl, f, sizeof f);
+    if (!ok && GetLastError() == ERROR_FILE_NOT_FOUND) {
+        /* Win32s fails on a disk without a label; on NT that is an empty string */
+        UINT t = GetDriveTypeA(root ? r : NULL);
+        if (t == DRIVE_FIXED || t == DRIVE_RAMDISK || (t > 1 && GetDiskFreeSpaceA(root ? r : NULL, &spc, &bps, &fc, &tc))) {
+            v[0] = 0;
+            lstrcpyA(f, "FAT");
+            if (ser) *ser = 0;
+            if (len) *len = 12;
+            if (fl) *fl = 0;
+            ok = TRUE;
+        }
+    }
     if (ok && ser && !*ser) {
         int c = root ? r[0] : 0;
         if (!root && GetCurrentDirectoryA(sizeof v, v)) c = v[0];   /* v is filled again below */
         if (c >= 'a' && c <= 'z') c -= 32;
         if (c >= 'A' && c <= 'Z' && (!root || r[1] == ':')) *ser = media_serial(c - 'A');
         if (!root) GetVolumeInformationA(NULL, v, sizeof v, NULL, NULL, NULL, NULL, 0);
+    }
+    if (ok && len && *len < 255) {                     /* long names: lfn.c */
+        UINT t = GetDriveTypeA(root ? r : NULL);
+        if (t != DRIVE_REMOTE && t != DRIVE_CDROM) *len = 255;
     }
     if (ok) {
         if (vol && nv) a2wb(v, -1, vol, nv);
@@ -565,7 +677,7 @@ DWORD UAPI U_GetLogicalDriveStringsW(DWORD n, LPWSTR b)
 
 DWORD UAPI U_SearchPathW(LPCWSTR path, LPCWSTR f, LPCWSTR ext, DWORD n, LPWSTR b, LPWSTR *part)
 {
-    LPSTR p = wa(path), fa = wa(f), e = wa(ext), fp;
+    LPSTR p = wpa(path), fa = wpa(f), e = wa(ext), fp;
     char o[MAX_PATH];
     DWORD r = SearchPathA(p, fa, e, sizeof o, o, &fp);
     ufree(p); ufree(fa); ufree(e);
@@ -618,7 +730,7 @@ HANDLE UAPI U_OpenFileMappingW(DWORD acc, BOOL inh, LPCWSTR n)
 
 DWORD UAPI U_GetPrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR def, LPWSTR b, DWORD n, LPCWSTR file)
 {
-    LPSTR s = wa(sec), k = wa(key), d = wa(def), f = wa(file), o;
+    LPSTR s = wa(sec), k = wa(key), d = wa(def), f = wpa(file), o;
     DWORD r, sz = n * 2 + 2;
     o = ualloc(sz);
     if (!o) return 0;
@@ -638,7 +750,7 @@ DWORD UAPI U_GetProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR def, LPWSTR b, 
 
 UINT UAPI U_GetPrivateProfileIntW(LPCWSTR sec, LPCWSTR key, INT def, LPCWSTR file)
 {
-    LPSTR s = wa(sec), k = wa(key), f = wa(file);
+    LPSTR s = wa(sec), k = wa(key), f = wpa(file);
     UINT r = file ? GetPrivateProfileIntA(s, k, def, f) : GetProfileIntA(s, k, def);
     ufree(s); ufree(k); ufree(f);
     return r;
@@ -647,8 +759,9 @@ UINT UAPI U_GetProfileIntW(LPCWSTR sec, LPCWSTR key, INT def) { return U_GetPriv
 
 BOOL UAPI U_WritePrivateProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR v, LPCWSTR file)
 {
-    LPSTR s = wa(sec), k = wa(key), a = wa(v), f = wa(file);
+    LPSTR s = wa(sec), k = wa(key), a = wa(v), f = wpac(file);
     BOOL r = file ? WritePrivateProfileStringA(s, k, a, f) : WriteProfileStringA(s, k, a);
+    ldone(file != NULL && r);
     ufree(s); ufree(k); ufree(a); ufree(f);
     return r;
 }
@@ -656,7 +769,7 @@ BOOL UAPI U_WriteProfileStringW(LPCWSTR sec, LPCWSTR key, LPCWSTR v) { return U_
 
 DWORD UAPI U_GetPrivateProfileSectionW(LPCWSTR sec, LPWSTR b, DWORD n, LPCWSTR file)
 {
-    LPSTR s = wa(sec), f = wa(file), o;
+    LPSTR s = wa(sec), f = wpa(file), o;
     DWORD r, sz = n * 2 + 2;
     o = ualloc(sz);
     if (!o) return 0;
@@ -670,7 +783,7 @@ DWORD UAPI U_GetProfileSectionW(LPCWSTR sec, LPWSTR b, DWORD n) { return U_GetPr
 
 BOOL UAPI U_WritePrivateProfileSectionW(LPCWSTR sec, LPCWSTR v, LPCWSTR file)
 {
-    LPSTR s = wa(sec), f = wa(file), a = NULL;
+    LPSTR s = wa(sec), f = wpac(file), a = NULL;
     BOOL r;
     if (v) {
         LPCWSTR p = v;
@@ -681,8 +794,66 @@ BOOL UAPI U_WritePrivateProfileSectionW(LPCWSTR sec, LPCWSTR v, LPCWSTR file)
         if (a) WideCharToMultiByte(CP_ACP, 0, v, n, a, 2 * n, NULL, NULL);
     }
     r = file ? WritePrivateProfileSectionA(s, a, f) : WriteProfileSectionA(s, a);
+    ldone(file != NULL && r);
     ufree(s); ufree(f);
     if (a) LocalFree(a);
+    return r;
+}
+/* GetPrivateProfileStruct / WritePrivateProfileStruct: the bytes in hexadecimal and a
+   checksum byte, as Windows NT writes them */
+BOOL UAPI U_WritePrivateProfileStructA(LPCSTR sec, LPCSTR key, LPVOID d, UINT cb, LPCSTR file)
+{
+    static const char hx[] = "0123456789ABCDEF";
+    LPSTR b;
+    BYTE sum = 0;
+    UINT i;
+    BOOL r;
+    if (!d) return WritePrivateProfileStringA(sec, key, NULL, file);
+    b = ualloc(2 * cb + 3);
+    if (!b) return FALSE;
+    for (i = 0; i <= cb; i++) {
+        BYTE v = i < cb ? ((BYTE *)d)[i] : sum;
+        sum = (BYTE)(sum + v);
+        b[2 * i] = hx[v >> 4]; b[2 * i + 1] = hx[v & 15];
+    }
+    b[2 * cb + 2] = 0;
+    r = WritePrivateProfileStringA(sec, key, b, file);
+    ufree(b);
+    return r;
+}
+static int hexd(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c <= 'F' ? c - 'A' + 10 : c >= 'a' && c <= 'f' ? c - 'a' + 10 : -1; }
+BOOL UAPI U_GetPrivateProfileStructA(LPCSTR sec, LPCSTR key, LPVOID d, UINT cb, LPCSTR file)
+{
+    LPSTR b = ualloc(2 * cb + 8);
+    BYTE sum = 0;
+    UINT i;
+    BOOL r = FALSE;
+    if (!b) return FALSE;
+    if (GetPrivateProfileStringA(sec, key, "", b, 2 * cb + 8, file) == 2 * cb + 2) {
+        for (i = 0; i <= cb; i++) {
+            int x = hexd(b[2 * i]), y = hexd(b[2 * i + 1]);
+            if (x < 0 || y < 0) break;
+            if (i == cb) r = sum == (BYTE)(x * 16 + y);
+            else { ((BYTE *)d)[i] = (BYTE)(x * 16 + y); sum = (BYTE)(sum + x * 16 + y); }
+        }
+    }
+    ufree(b);
+    if (!r) SetLastError(ERROR_INVALID_DATA);
+    return r;
+}
+BOOL UAPI U_WritePrivateProfileStructW(LPCWSTR sec, LPCWSTR key, LPVOID d, UINT cb, LPCWSTR file)
+{
+    LPSTR s = wa(sec), k = wa(key), f = wpac(file);
+    BOOL r = U_WritePrivateProfileStructA(s, k, d, cb, f);
+    ldone(file != NULL && r);
+    ufree(s); ufree(k); ufree(f);
+    return r;
+}
+BOOL UAPI U_GetPrivateProfileStructW(LPCWSTR sec, LPCWSTR key, LPVOID d, UINT cb, LPCWSTR file)
+{
+    LPSTR s = wa(sec), k = wa(key), f = wpa(file);
+    BOOL r = U_GetPrivateProfileStructA(s, k, d, cb, f);
+    ufree(s); ufree(k); ufree(f);
     return r;
 }
 BOOL UAPI U_WriteProfileSectionW(LPCWSTR sec, LPCWSTR v) { return U_WritePrivateProfileSectionW(sec, v, NULL); }

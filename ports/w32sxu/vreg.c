@@ -20,13 +20,56 @@
 
    Keys of these trees have handles VK_BASE + n; the predefined handles are
    their roots. HKEY_CLASSES_ROOT stays in REG.DAT. Strings are kept as ANSI;
-   the Unicode functions convert. */
+   the Unicode functions convert.
+
+   REG.DAT's keys hold one unnamed string each, but Win32 programs also keep
+   named values under HKEY_CLASSES_ROOT (EditFlags, NeverShowExt,
+   ThreadingModel ...). Those live in WIN32CR.INI, in sections [HKCR\key], as
+   above but without * and *sub (the keys themselves are REG.DAT's). REG.DAT
+   gives its keys' handles; which key a handle is, is noted when it is opened
+   (crnote, from W32SX's wrappers). */
 
 #define VK_BASE 0xC1E00000u
 #define VK_MAX  64
 #define VPATH   512
 static char *vk[VK_MAX];
-static char vfile[MAX_PATH];
+static char vfile[MAX_PATH], vfilec[MAX_PATH];
+
+/* the key of a REG.DAT handle, as noted when it was opened. Windows 3.1 gives
+   a key the same handle however often it is opened, so the last note counts;
+   the oldest is dropped when the table is full. */
+#define CR_N 96
+static struct { HKEY h; DWORD used; char p[180]; } cr[CR_N];
+static DWORD crclock;
+static const char *crpath(HKEY h)
+{
+    int i;
+    if ((DWORD)h == 0x80000000u || (DWORD)h == 1) return "HKCR";
+    if (!h) return NULL;
+    for (i = 0; i < CR_N; i++)
+        if (cr[i].h == h) { cr[i].used = ++crclock; return cr[i].p; }
+    return NULL;
+}
+static BOOL vjoin(char *d, const char *base, const char *sub);
+static void crnote(HKEY parent, LPCSTR sub, HKEY h)
+{
+    char p[VPATH];
+    const char *b = crpath(parent);
+    int i, o = 0;
+    if (!h || (DWORD)h == 1 || (DWORD)h >= 0x80000000u) return;
+    if (!b || !vjoin(p, b, sub) || lstrlenA(p) >= (int)sizeof cr[0].p) p[0] = 0;
+    for (i = 0; i < CR_N; i++) {
+        if (cr[i].h == h) { o = i; break; }
+        if (cr[i].used < cr[o].used) o = i;
+    }
+    if (!p[0]) {                                    /* unknown: forget the old note */
+        if (i < CR_N) { cr[i].h = NULL; cr[i].used = 0; }
+        return;
+    }
+    cr[o].h = h;
+    cr[o].used = ++crclock;
+    lstrcpyA(cr[o].p, p);
+}
 
 static const char *vroot(HKEY h)
 {
@@ -40,6 +83,12 @@ static const char *vroot(HKEY h)
     return i < VK_MAX ? vk[i] : NULL;
 }
 static BOOL isvkey(HKEY h) { return vroot(h) != NULL; }
+/* the key's section: one of the three trees', or HKEY_CLASSES_ROOT's */
+static const char *vsec(HKEY h)
+{
+    const char *p = vroot(h);
+    return p ? p : crpath(h);
+}
 static const char *vini(void)
 {
     if (!vfile[0]) {
@@ -47,6 +96,15 @@ static const char *vini(void)
         lstrcatA(vfile, "\\WIN32REG.INI");
     }
     return vfile;
+}
+static const char *vinis(const char *sec)           /* the file a section is in */
+{
+    if (sec[0] != 'H' || sec[1] != 'K' || sec[2] != 'C' || sec[3] != 'R') return vini();
+    if (!vfilec[0]) {
+        GetWindowsDirectoryA(vfilec, MAX_PATH - 16);
+        lstrcatA(vfilec, "\\WIN32CR.INI");
+    }
+    return vfilec;
 }
 
 /* base + "\" + sub, without doubled or trailing backslashes */
@@ -102,13 +160,13 @@ static int vgets(const char *sec, const char *ent, char *b, int n)
     int k;
     unsigned h;
     if (!ent || n < 2 || lstrlenA(sec) >= (int)sizeof vc[0].sec || lstrlenA(ent) >= (int)sizeof vc[0].ent)
-        return GetPrivateProfileStringA(sec, ent, "", b, n, vini());
+        return GetPrivateProfileStringA(sec, ent, "", b, n, vinis(sec));
     h = vhash(sec, ent);
     if (vc[h].gen == vgen && !lstrcmpiA(vc[h].sec, sec) && !lstrcmpiA(vc[h].ent, ent) && vc[h].len < n) {
         memcpy(b, vc[h].val, vc[h].len + 1);
         return vc[h].len;
     }
-    k = GetPrivateProfileStringA(sec, ent, "", b, n, vini());
+    k = GetPrivateProfileStringA(sec, ent, "", b, n, vinis(sec));
     if (k < n - 1 && k < (int)sizeof vc[0].val) {
         vc[h].gen = vgen; vc[h].len = k;
         lstrcpyA(vc[h].sec, sec); lstrcpyA(vc[h].ent, ent);
@@ -127,7 +185,7 @@ static int vgeti(const char *sec, const char *ent)
 static BOOL vputs(const char *sec, const char *ent, const char *val)
 {
     vgen++;
-    return WritePrivateProfileStringA(sec, ent, val, vini());
+    return WritePrivateProfileStringA(sec, ent, val, vinis(sec));
 }
 
 static BOOL inlist(const char *l, const char *name)
@@ -359,7 +417,7 @@ static void vdropall(const char *sec)
 {
     char *b = ualloc(16400), *l;
     if (!b) return;
-    GetPrivateProfileStringA(sec, NULL, "", b, 16384, vini());
+    GetPrivateProfileStringA(sec, NULL, "", b, 16384, vinis(sec));
     for (l = b; *l; l += lstrlenA(l) + 1) if (*l != '*') vdropfile(sec, l);
     ufree(b);
 }
@@ -405,9 +463,11 @@ static int hexv(char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'A' && c 
 static LONG vsetvalue(HKEY h, LPCSTR name, DWORD type, CONST BYTE *d, DWORD cb)
 {
     static const char hx[] = "0123456789ABCDEF";
+    const char *sec = vsec(h);
     char *b;
     DWORD i, o;
-    vdropfile(vroot(h), ventry(name));
+    if (!sec) return ERROR_ACCESS_DENIED;
+    vdropfile(sec, ventry(name));
     if (cb > VBIG) {
         static DWORD seq;
         char f[MAX_PATH], e[48];
@@ -427,7 +487,7 @@ static LONG vsetvalue(HKEY h, LPCSTR name, DWORD type, CONST BYTE *d, DWORD cb)
         CloseHandle(fh);
         if (i != cb) { DeleteFileA(f); return ERROR_WRITE_FAULT; }
         wsprintfA(f, "%lu:*%s", type, (LPSTR)e);
-        vputs(vroot(h), ventry(name), f);
+        vputs(sec, ventry(name), f);
         return ERROR_SUCCESS;
     }
     b = ualloc(cb * 2 + 16);
@@ -435,19 +495,21 @@ static LONG vsetvalue(HKEY h, LPCSTR name, DWORD type, CONST BYTE *d, DWORD cb)
     o = wsprintfA(b, "%lu:", type);
     for (i = 0; i < cb; i++) { b[o++] = hx[d[i] >> 4]; b[o++] = hx[d[i] & 15]; }
     b[o] = 0;
-    vputs(vroot(h), ventry(name), b);
+    vputs(sec, ventry(name), b);
     ufree(b);
     return ERROR_SUCCESS;
 }
 static LONG vqueryvalue(HKEY h, LPCSTR name, LPDWORD type, LPBYTE d, LPDWORD cb)
 {
+    const char *sec = vsec(h);
     char *b, *p;
     DWORD t = 0, n = 0, i;
     LONG r;
-    if (vverval(vroot(h), name, type, d, cb, &r)) return r;
+    if (!sec) return ERROR_FILE_NOT_FOUND;
+    if (vverval(sec, name, type, d, cb, &r)) return r;
     b = ualloc(32800);
     if (!b) return ERROR_NOT_ENOUGH_MEMORY;
-    if (!vgets(vroot(h), ventry(name), b, 32768) || !b[0]) {
+    if (!vgets(sec, ventry(name), b, 32768) || !b[0]) {
         ufree(b);
         return ERROR_FILE_NOT_FOUND;
     }
@@ -488,17 +550,19 @@ static LONG vdelvalue(HKEY h, LPCSTR name)
 {
     DWORD t;
     if (vqueryvalue(h, name, &t, NULL, NULL) != ERROR_SUCCESS) return ERROR_FILE_NOT_FOUND;
-    vdropfile(vroot(h), ventry(name));
-    vputs(vroot(h), ventry(name), NULL);
+    vdropfile(vsec(h), ventry(name));
+    vputs(vsec(h), ventry(name), NULL);
     return ERROR_SUCCESS;
 }
 /* the i-th value name ("" for the unnamed one); entries starting with * are ours */
 static LONG venumname(HKEY h, DWORD i, char *name, DWORD cch, DWORD *len)
 {
+    const char *sec = vsec(h);
     char *b = ualloc(16400), *l;
     LONG r = ERROR_NO_MORE_ITEMS;
     if (!b) return ERROR_NOT_ENOUGH_MEMORY;
-    GetPrivateProfileStringA(vroot(h), NULL, "", b, 16384, vini());
+    if (!sec) { ufree(b); return r; }
+    GetPrivateProfileStringA(sec, NULL, "", b, 16384, vinis(sec));
     for (l = b; *l; l += lstrlenA(l) + 1) {
         const char *n;
         DWORD k;
@@ -514,18 +578,24 @@ static LONG venumname(HKEY h, DWORD i, char *name, DWORD cch, DWORD *len)
     ufree(b);
     return r;
 }
-static LONG vinfo(HKEY h, LPDWORD nsub, LPDWORD maxsub, LPDWORD nval, LPDWORD maxval, LPDWORD maxdata)
+static void vvalinfo(HKEY h, DWORD *nval, DWORD *maxval, DWORD *maxdata)
 {
     char n[VPATH];
-    DWORD i, k, ms = 0, mv = 0, md = 0, nv = 0, cb;
+    DWORD i, k, cb;
+    *nval = *maxval = *maxdata = 0;
+    for (i = 0; venumname(h, i, n, sizeof n, &k) == ERROR_SUCCESS; i++) {
+        (*nval)++;
+        if (k > *maxval) *maxval = k;
+        if (vqueryvalue(h, n, NULL, NULL, &cb) == ERROR_SUCCESS && cb > *maxdata) *maxdata = cb;
+    }
+}
+static LONG vinfo(HKEY h, LPDWORD nsub, LPDWORD maxsub, LPDWORD nval, LPDWORD maxval, LPDWORD maxdata)
+{
+    DWORD i, k, ms = 0, mv, md, nv;
     for (i = 0; venumkey(h, i, NULL, 0, &k) != ERROR_NO_MORE_ITEMS; i++) if (k > ms) ms = k;
     if (nsub) *nsub = i;
     if (maxsub) *maxsub = ms;
-    for (i = 0; venumname(h, i, n, sizeof n, &k) == ERROR_SUCCESS; i++) {
-        nv++;
-        if (k > mv) mv = k;
-        if (vqueryvalue(h, n, NULL, NULL, &cb) == ERROR_SUCCESS && cb > md) md = cb;
-    }
+    vvalinfo(h, &nv, &mv, &md);
     if (nval) *nval = nv;
     if (maxval) *maxval = mv;
     if (maxdata) *maxdata = md;
@@ -542,6 +612,38 @@ LONG UAPI H_RegCloseKey(HKEY h) { return vclose(h); }
 LONG UAPI H_RegEnumKeyA(HKEY h, DWORD i, LPSTR n, DWORD c) { return venumkey(h, i, n, c, NULL); }
 LONG UAPI H_RegQueryValueExA(HKEY h, LPCSTR n, LPDWORD t, LPBYTE d, LPDWORD c) { return vqueryvalue(h, n, t, d, c); }
 LONG UAPI H_RegSetValueExA(HKEY h, LPCSTR n, DWORD t, CONST BYTE *d, DWORD c) { return vsetvalue(h, n, t, d, c); }
+/* HKEY_CLASSES_ROOT: W32SX's wrappers of the open functions note the handle;
+   before a key is deleted (with its subkeys, as Windows 3.1 does), the named
+   values of all of them go */
+LONG UAPI H_RegNote(HKEY h, LPCSTR s, HKEY r) { crnote(h, s, r); return 0; }
+static void crdrop(HKEY h, const char *path, int depth)
+{
+    char n[128], p[VPATH], b[4];
+    HKEY k;
+    DWORD i;
+    if (GetPrivateProfileStringA(path, NULL, "", b, sizeof b, vinis(path))) {
+        vdropall(path);
+        vputs(path, NULL, NULL);
+    }
+    if (depth > 12) return;
+    for (i = 0; RegEnumKeyA(h, i, n, sizeof n) == ERROR_SUCCESS; i++) {
+        if (!vjoin(p, path, n) || RegOpenKeyA(h, n, &k) != ERROR_SUCCESS) continue;
+        crdrop(k, p, depth + 1);
+        RegCloseKey(k);
+    }
+}
+LONG UAPI H_RegDrop(HKEY h, LPCSTR s)
+{
+    char p[VPATH];
+    const char *b = crpath(h);
+    HKEY k;
+    if (!s || !*s || !b || !vjoin(p, b, s)) return 0;
+    if (GetFileAttributesA(vinis("HKCR")) == (DWORD)-1) return 0;
+    if (RegOpenKeyA(h, s, &k) != ERROR_SUCCESS) return 0;
+    crdrop(k, p, 0);
+    RegCloseKey(k);
+    return 0;
+}
 /* the Windows 3.1 forms: the unnamed string value of a subkey */
 LONG UAPI H_RegQueryValueA(HKEY h, LPCSTR s, LPSTR v, PLONG n)
 {

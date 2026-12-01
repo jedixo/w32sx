@@ -329,9 +329,23 @@ LONG XAPI H_RegQueryValueExA(HKEY h, LPCSTR n, LPDWORD t, LPBYTE d, LPDWORD c);
 LONG XAPI H_RegSetValueExA(HKEY h, LPCSTR n, DWORD t, CONST BYTE *d, DWORD c);
 LONG XAPI H_RegQueryValueA(HKEY h, LPCSTR s, LPSTR v, PLONG n);
 LONG XAPI H_RegSetValueA(HKEY h, LPCSTR s, DWORD t, LPCSTR v, DWORD n);
-LONG XAPI W_RegOpenKeyA(HKEY h, LPCSTR s, PHKEY r) { return ISVKEY(h) ? H_RegOpenKeyA(h, s, r) : RegOpenKeyA(h, s, r); }
-LONG XAPI W_RegCreateKeyA(HKEY h, LPCSTR s, PHKEY r) { return ISVKEY(h) ? H_RegCreateKeyA(h, s, r) : RegCreateKeyA(h, s, r); }
-LONG XAPI W_RegDeleteKeyA(HKEY h, LPCSTR s) { return ISVKEY(h) ? H_RegDeleteKeyA(h, s) : RegDeleteKeyA(h, s); }
+/* HKEY_CLASSES_ROOT's named values are W32SXU's too (WIN32CR.INI): the handles
+   REG.DAT gives are noted there */
+LONG XAPI H_RegNote(HKEY h, LPCSTR s, HKEY r);
+LONG XAPI H_RegDrop(HKEY h, LPCSTR s);
+static LONG crnoted(LONG e, HKEY h, LPCSTR s, PHKEY r)
+{
+    if (e == ERROR_SUCCESS && r) H_RegNote(h, s, *r);
+    return e;
+}
+LONG XAPI W_RegOpenKeyA(HKEY h, LPCSTR s, PHKEY r) { return ISVKEY(h) ? H_RegOpenKeyA(h, s, r) : crnoted(RegOpenKeyA(h, s, r), h, s, r); }
+LONG XAPI W_RegCreateKeyA(HKEY h, LPCSTR s, PHKEY r) { return ISVKEY(h) ? H_RegCreateKeyA(h, s, r) : crnoted(RegCreateKeyA(h, s, r), h, s, r); }
+LONG XAPI W_RegDeleteKeyA(HKEY h, LPCSTR s)
+{
+    if (ISVKEY(h)) return H_RegDeleteKeyA(h, s);
+    H_RegDrop(h, s);
+    return RegDeleteKeyA(h, s);
+}
 LONG XAPI W_RegCloseKey(HKEY h) { return ISVKEY(h) ? H_RegCloseKey(h) : RegCloseKey(h); }
 LONG XAPI W_RegQueryValueA(HKEY h, LPCSTR s, LPSTR v, PLONG n)
 {
@@ -350,20 +364,20 @@ LONG XAPI W_RegEnumKeyA(HKEY h, DWORD i, LPSTR n, DWORD c)
 }
 LONG XAPI W_RegOpenKeyExA(HKEY h, LPCSTR s, DWORD o, REGSAM m, PHKEY r)
 {
-    return ISVKEY(h) ? H_RegOpenKeyA(h, s, r) : RegOpenKeyExA(h, s, o, m, r);
+    return ISVKEY(h) ? H_RegOpenKeyA(h, s, r) : crnoted(RegOpenKeyExA(h, s, o, m, r), h, s, r);
 }
 LONG XAPI W_RegCreateKeyExA(HKEY h, LPCSTR s, DWORD res, LPSTR c, DWORD o, REGSAM m, LPSECURITY_ATTRIBUTES sa,
                             PHKEY r, LPDWORD d)
 {
-    return ISVKEY(h) ? H_RegCreateKeyExA(h, s, d, r) : RegCreateKeyExA(h, s, res, c, o, m, sa, r, d);
+    return ISVKEY(h) ? H_RegCreateKeyExA(h, s, d, r) : crnoted(RegCreateKeyExA(h, s, res, c, o, m, sa, r, d), h, s, r);
 }
 LONG XAPI W_RegQueryValueExA(HKEY h, LPCSTR n, LPDWORD res, LPDWORD t, LPBYTE d, LPDWORD c)
 {
-    return ISVKEY(h) ? H_RegQueryValueExA(h, n, t, d, c) : RegQueryValueExA(h, n, res, t, d, c);
+    return ISVKEY(h) || (n && *n) ? H_RegQueryValueExA(h, n, t, d, c) : RegQueryValueExA(h, n, res, t, d, c);
 }
 LONG XAPI W_RegSetValueExA(HKEY h, LPCSTR n, DWORD res, DWORD t, CONST BYTE *d, DWORD c)
 {
-    return ISVKEY(h) ? H_RegSetValueExA(h, n, t, d, c) : RegSetValueExA(h, n, res, t, d, c);
+    return ISVKEY(h) || (n && *n) ? H_RegSetValueExA(h, n, t, d, c) : RegSetValueExA(h, n, res, t, d, c);
 }
 
 /* LoadLibraryA: a missing DLL is a NULL return, as on NT, not a "Cannot find"
@@ -563,11 +577,39 @@ BOOL XAPI X_SetInternalWindowPos(HWND h, UINT show, LPRECT rc, LPPOINT icon)
 static HANDLE con_byname(LPCSTR a);
 HANDLE XAPI W_CreateFileA(LPCSTR name, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa,
                           DWORD disp, DWORD attr, HANDLE tmpl);
+/* a path with a name that is not 8.3 (too long, or with a blank or other
+   character MS-DOS names cannot have) is W32SXU's: lfn.c */
+DWORD XAPI H_LongPath(LPCWSTR w, LPSTR o, DWORD mode);
+DWORD XAPI H_LongDone(DWORD made);
+static BOOL longname(LPCWSTR w)
+{
+    int b = 0, e = -1;
+    if (!w || (w[0] == '\\' && w[1] == '\\')) return FALSE;
+    if (w[0] && w[1] == ':') w += 2;
+    for (; *w; w++) {
+        if (*w == '\\' || *w == '/') { b = 0; e = -1; continue; }
+        if (*w == '.') {
+            if (w[1] == '.' || w[1] == '\\' || w[1] == '/' || !w[1]) continue;
+            if (e >= 0) return TRUE;
+            e = 0;
+        } else if (e >= 0) { if (++e > 3) return TRUE; }
+        else if (++b > 8) return TRUE;
+        if (*w == ' ' || *w == '+' || *w == ',' || *w == ';' || *w == '=' || *w == '[' || *w == ']') return TRUE;
+    }
+    return FALSE;
+}
 HANDLE XAPI X_CreateFileW(LPCWSTR name, DWORD acc, DWORD share, LPSECURITY_ATTRIBUTES sa,
                           DWORD disp, DWORD attr, HANDLE tmpl)
 {
     char a[MAX_PATH];
     HANDLE h;
+    if (longname(name)) {
+        BOOL mk = disp == CREATE_NEW || disp == CREATE_ALWAYS || disp == OPEN_ALWAYS;
+        if (!H_LongPath(name, a, mk)) return INVALID_HANDLE_VALUE;
+        h = W_CreateFileA(a, acc, share, sa, disp, attr, tmpl);
+        if (mk) H_LongDone(h != INVALID_HANDLE_VALUE);
+        return h;
+    }
     if (!w2a(name, -1, a, sizeof a)) { SetLastError(ERROR_INVALID_NAME); return INVALID_HANDLE_VALUE; }
     if ((h = con_byname(a)) != NULL) return h;
     return W_CreateFileA(a, acc, share, sa, disp, attr, tmpl);      /* noted for inheritance */
@@ -576,6 +618,7 @@ HANDLE XAPI X_CreateFileW(LPCWSTR name, DWORD acc, DWORD share, LPSECURITY_ATTRI
 DWORD XAPI X_GetFileAttributesW(LPCWSTR name)
 {
     char a[MAX_PATH];
+    if (longname(name)) return H_LongPath(name, a, 0) ? GetFileAttributesA(a) : (DWORD)-1;
     if (!w2a(name, -1, a, sizeof a)) { SetLastError(ERROR_INVALID_NAME); return (DWORD)-1; }
     return GetFileAttributesA(a);
 }
@@ -614,13 +657,35 @@ int XAPI X_GetWindowTextW(HWND h, LPWSTR buf, int cch)
 
 /* Menus. Windows 3.1 has no item data or default items; everything else maps
    onto GetMenuState / GetMenuString / ModifyMenu / InsertMenu. */
+/* A Windows 3.1 menu item that opens a popup has no ID, Win32's can have one
+   (extended menu templates, InsertMenuItem, SetMenuItemInfo), and programs find
+   the popup by it: NewShell's Explorer its File menu, which it left empty
+   otherwise. Kept here by popup; without one, its handle counts as its ID. */
+#define NPID 96
+static struct { HMENU s; UINT id; } pid[NPID];
+static int npid;
+static UINT pid_get(HMENU s)
+{
+    int i;
+    for (i = 0; i < npid; i++) if (pid[i].s == s) return pid[i].id;
+    return (UINT)s;
+}
+static void pid_set(HMENU s, UINT id)
+{
+    int i;
+    for (i = 0; i < npid && pid[i].s != s; i++) ;
+    if (i == npid) for (i = 0; i < npid && IsMenu(pid[i].s); i++) ;
+    if (i == npid) { if (npid < NPID) npid++; else i = (int)((DWORD)s % NPID); }
+    pid[i].s = s;
+    pid[i].id = id;
+}
 static BOOL findcmd(HMENU h, UINT id, HMENU *ph, int *pos)
 {
     int i, n = GetMenuItemCount(h);
     HMENU s;
     for (i = 0; i < n; i++) {
         s = GetSubMenu(h, i);
-        if ((s ? (UINT)s : GetMenuItemID(h, i)) == id) { *ph = h; *pos = i; return TRUE; }
+        if ((s ? pid_get(s) : GetMenuItemID(h, i)) == id) { *ph = h; *pos = i; return TRUE; }
     }
     for (i = 0; i < n; i++)
         if ((s = GetSubMenu(h, i)) != NULL && findcmd(s, id, ph, pos)) return TRUE;
@@ -659,8 +724,25 @@ static void mdef_set(HMENU m, UINT id)
 static UINT posid(HMENU h, int pos)
 {
     HMENU s = GetSubMenu(h, pos);
-    return s ? (UINT)s : GetMenuItemID(h, pos);
+    return s ? pid_get(s) : GetMenuItemID(h, pos);
 }
+/* the item functions by command, where the command is a popup's ID */
+static BOOL pidcmd(HMENU *h, UINT *item, UINT fl)
+{
+    int i, pos;
+    HMENU m;
+    if (fl & MF_BYPOSITION) return FALSE;
+    for (i = 0; i < npid && pid[i].id != *item; i++) ;
+    if (i == npid || !findcmd(*h, *item, &m, &pos) || !GetSubMenu(m, pos)) return FALSE;
+    *h = m;
+    *item = pos;
+    return TRUE;
+}
+BOOL XAPI W_DeleteMenu(HMENU h, UINT n, UINT f) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return DeleteMenu(h, n, f); }
+BOOL XAPI W_RemoveMenu(HMENU h, UINT n, UINT f) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return RemoveMenu(h, n, f); }
+BOOL XAPI W_EnableMenuItem(HMENU h, UINT n, UINT f) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return EnableMenuItem(h, n, f); }
+UINT XAPI W_GetMenuState(HMENU h, UINT n, UINT f) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return GetMenuState(h, n, f); }
+BOOL XAPI W_InsertMenuA(HMENU h, UINT n, UINT f, UINT id, LPCSTR s) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return InsertMenuA(h, n, f, id, s); }
 static BOOL isdef(HMENU h, UINT id)
 {
     int i = mdef_find(h);
@@ -699,7 +781,7 @@ BOOL XAPI X_GetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, LPMENUITEMINFOA mi)
     if (mask & MIIM_STATE)
         mi->fState = ((st & (MF_GRAYED | MF_DISABLED)) ? MFS_GRAYED : 0) | (st & (MF_CHECKED | MF_HILITE)) |
                      (isdef(h, posid(h, pos)) ? MFS_DEFAULT : 0);
-    if (mask & MIIM_ID) mi->wID = sub ? (UINT)sub : GetMenuItemID(h, pos);
+    if (mask & MIIM_ID) mi->wID = sub ? pid_get(sub) : GetMenuItemID(h, pos);
     if (mask & MIIM_SUBMENU) mi->hSubMenu = sub;
     if (mask & MIIM_CHECKMARKS) { mi->hbmpChecked = NULL; mi->hbmpUnchecked = NULL; }
     if (mask & MIIM_DATA) mi->dwItemData = 0;
@@ -724,6 +806,7 @@ BOOL XAPI X_SetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, LPCMENUITEMINFOA mi
     st = itemstate(h, pos, &sub);
     if (st == (UINT)-1) return FALSE;
     mask = mi->fMask;
+    if ((mask & MIIM_ID) && sub && !(mask & MIIM_SUBMENU)) { pid_set(sub, mi->wID); mask &= ~MIIM_ID; }
     if (mask & (MIIM_TYPE | MIIM_FTYPE | MIIM_STRING | MIIM_ID | MIIM_SUBMENU | MIIM_DATA)) {
         type = st & TYPEBITS;
         t[0] = 0;
@@ -737,6 +820,7 @@ BOOL XAPI X_SetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, LPCMENUITEMINFOA mi
         flags = MF_BYPOSITION | type | (st & (MF_GRAYED | MF_DISABLED | MF_CHECKED));
         if (sub) { flags |= MF_POPUP; id = (UINT)sub; }
         if (!ModifyMenuA(h, pos, flags, id, data)) return FALSE;
+        if (sub && (mask & MIIM_ID)) pid_set(sub, mi->wID);
     }
     if (mask & MIIM_STATE) {
         setstate(h, pos, mi->fState);
@@ -763,7 +847,8 @@ BOOL XAPI X_InsertMenuItemA(HMENU h, UINT item, BOOL bypos, LPCMENUITEMINFOA mi)
     }
     if (mask & MIIM_ID) id = mi->wID;
     if ((mask & MIIM_SUBMENU) && mi->hSubMenu) { flags |= MF_POPUP; id = (UINT)mi->hSubMenu; }
-    if (!InsertMenuA(h, item, flags, id, data)) return FALSE;
+    if (!W_InsertMenuA(h, item, flags, id, data)) return FALSE;
+    if ((flags & MF_POPUP) && (mask & MIIM_ID)) pid_set(mi->hSubMenu, id = mi->wID);
     if ((mask & MIIM_STATE) && (mi->fState & MFS_DEFAULT)) mdef_set(h, id);
     return TRUE;
 }

@@ -55,7 +55,12 @@ Menus          GetMenuItemInfoA, SetMenuItemInfoA, InsertMenuItemA,
                NewShell's Explorer runs a context menu's default item on
                Enter and double-click. LoadMenuA / LoadMenuIndirectA with an
                extended template (MENUEX, which Win32s cannot read): W32SXU
-               builds the menu (H_MenuEx)
+               builds the menu (H_MenuEx). IDs of items that open a popup
+               (extended templates, InsertMenuItem, SetMenuItemInfo), which
+               Windows 3.1 menus do not have, are kept here; GetMenuItemInfo,
+               InsertMenu, DeleteMenu, RemoveMenu, EnableMenuItem and
+               GetMenuState find the items by them (NewShell's Explorer fills
+               its File menu so)
 Control IDs    GetDlgCtrlID and GetWindowLongA(GWL_ID) give the 16-bit ID
                zero-extended, as NT gives a dialog template's IDs; Win32s
                sign-extended IDs of 8000h and up (NewShell's tree view, A003h,

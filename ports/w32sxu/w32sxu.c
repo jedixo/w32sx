@@ -597,6 +597,7 @@ LRESULT UAPI h_wtoa(WNDPROC ap, HWND h, UINT m, WPARAM w, LPARAM l) { return to_
 
 #include "gdi.c"
 #include "user.c"
+#include "lfn.c"
 #include "kernel.c"
 #include "comdlg.c"
 #include "console.c"
@@ -665,6 +666,7 @@ BOOL WINAPI DllMain(HINSTANCE hi, DWORD r, LPVOID p)
         if (!attached++) fresh = 1;
     } else if (r == DLL_PROCESS_DETACH) {
         ppfree();
+        lf_freeproc();
         x16_freeproc();
         con_freeproc();
         th_freeproc();
