@@ -1340,11 +1340,13 @@ static void img_draw(HWND h)
         GetObjectA(im, sizeof bm, &bm);
         cx = bm.bmWidth; cy = bm.bmHeight;
         x = (r.right - cx) / 2 + p; y = (r.bottom - cy) / 2 + p;
-        if (x < 3) x = 3 + p;
+        /* inside the 2-pixel edges of Windows 95's buttons (and this edition's):
+           Explorer sizes its Start button for them */
+        if (x < 2) x = 2 + p;
         o = SelectObject(md, im);
         SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
         SetBkColor(dc, GetSysColor(COLOR_BTNFACE));
-        BitBlt(dc, x, y, cx < r.right - 6 ? cx : r.right - 6, cy < r.bottom - 6 ? cy : r.bottom - 6, md, 0, 0, SRCCOPY);
+        BitBlt(dc, x, y, cx < r.right - 2 - x ? cx : r.right - 2 - x, cy < r.bottom - 4 ? cy : r.bottom - 4, md, 0, 0, SRCCOPY);
         SelectObject(md, o);
         DeleteDC(md);
     }
