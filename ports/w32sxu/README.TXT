@@ -168,6 +168,9 @@ WINDOWS\WIN32CR.INI, sections [HKCR\key]: W32SX's wrappers note which key a
 REG.DAT handle is, and a deleted key's values go with it. Security is accepted
 and ignored; change notification is never signalled. Test: TEST\RT.C (51
 checks).
+The access tokens (OpenProcessToken, OpenThreadToken, LookupPrivilegeValue,
+AdjustTokenPrivileges) answer as for an administrator: a shell asks for the
+shutdown privilege before it ends Windows.
 
 Long file names
 ---------------

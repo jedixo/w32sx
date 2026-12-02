@@ -23,15 +23,13 @@ wat = sys.argv[3] if len(sys.argv) > 3 else os.environ.get('WATCOM', r'C:\WATCOM
 env = dict(os.environ, WATCOM=wat, INCLUDE=wat + r'\h;' + wat + r'\h\nt',
            PATH=wat + r'\binnt64;' + wat + r'\binnt;' + os.environ['PATH'])
 NEW_RVA = 0x3D000      # first page after .rsrc (where the stripped .reloc was)
-MAX_IMAGE = int(os.environ.get('W32SX_MAXIMAGE', '0x50000'), 16)
-                       # An early build failed at 0x45000 (GPF in KRNL386 at
-                       # 0001:003B) and 0x44000 was enforced. Retested
-                       # 2026-11-26: 0x45000, 0x46000 and 0x47000 (code and
-                       # 12 KB of zero data past the old limit, with and
-                       # without the zero tail in the file) all start and pass
-                       # TT.EXE, so that limit was not Win32s's. 0x50000 stays
-                       # below 0xB0050000 (W32S.386 has constants there) and far
-                       # below W32SKRNL.DLL at 0xB00A0000.
+MAX_IMAGE = int(os.environ.get('W32SX_MAXIMAGE', '0xA0000'), 16)
+                       # W32SKRNL.DLL begins at 0xB00A0000; that is the only
+                       # limit. (0x44000 and 0x50000 were earlier guesses.
+                       # Tested 2026-12-02: a build with NEW_RVA = 0x80000, all
+                       # of W32SX at 0xB0080000 and up, image 0x92000, passes
+                       # RT, LT and TT and runs NewShell's Explorer. W32S.386's
+                       # "constants" at 0xB005xxxx are instruction bytes.)
 SECT = 0x1000
 
 def run(tool, *a):

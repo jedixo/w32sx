@@ -738,11 +738,60 @@ static BOOL pidcmd(HMENU *h, UINT *item, UINT fl)
     *item = pos;
     return TRUE;
 }
-BOOL XAPI W_DeleteMenu(HMENU h, UINT n, UINT f) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return DeleteMenu(h, n, f); }
-BOOL XAPI W_RemoveMenu(HMENU h, UINT n, UINT f) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return RemoveMenu(h, n, f); }
+/* the data of items, kept by W32SXU (H_MenuData) from the first item that has some on */
+DWORD XAPI H_MenuData(HMENU m, int pos, DWORD op, DWORD d);
+static int mdata;
+static BOOL mpos(HMENU *h, UINT *n, UINT f)           /* an item by command -> by position */
+{
+    HMENU m;
+    int p;
+    if (f & MF_BYPOSITION) return TRUE;
+    if (!findcmd(*h, *n, &m, &p)) return FALSE;
+    *h = m; *n = p;
+    return TRUE;
+}
+static void mins(HMENU h, int pos, UINT f, LPCSTR s)
+{
+    if ((f & MF_OWNERDRAW) && s) mdata = 1;
+    if (mdata) H_MenuData(h, pos, (f & MF_OWNERDRAW) ? 3 : 1, (DWORD)s);
+}
+BOOL XAPI W_DeleteMenu(HMENU h, UINT n, UINT f)
+{
+    BOOL r;
+    if ((mdata && mpos(&h, &n, f)) || pidcmd(&h, &n, f)) f |= MF_BYPOSITION;
+    r = DeleteMenu(h, n, f);
+    if (r && mdata && (f & MF_BYPOSITION)) H_MenuData(h, n, 2, 0);
+    return r;
+}
+BOOL XAPI W_RemoveMenu(HMENU h, UINT n, UINT f)
+{
+    BOOL r;
+    if ((mdata && mpos(&h, &n, f)) || pidcmd(&h, &n, f)) f |= MF_BYPOSITION;
+    r = RemoveMenu(h, n, f);
+    if (r && mdata && (f & MF_BYPOSITION)) H_MenuData(h, n, 2, 0);
+    return r;
+}
 BOOL XAPI W_EnableMenuItem(HMENU h, UINT n, UINT f) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return EnableMenuItem(h, n, f); }
 UINT XAPI W_GetMenuState(HMENU h, UINT n, UINT f) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return GetMenuState(h, n, f); }
-BOOL XAPI W_InsertMenuA(HMENU h, UINT n, UINT f, UINT id, LPCSTR s) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return InsertMenuA(h, n, f, id, s); }
+BOOL XAPI W_InsertMenuA(HMENU h, UINT n, UINT f, UINT id, LPCSTR s)
+{
+    UINT c;
+    BOOL r;
+    if (((mdata || (f & MF_OWNERDRAW)) && mpos(&h, &n, f)) || pidcmd(&h, &n, f)) f |= MF_BYPOSITION;
+    c = GetMenuItemCount(h);
+    r = InsertMenuA(h, n, f, id, s);
+    if (r) mins(h, (f & MF_BYPOSITION) && n < c ? n : c, f, s);
+    return r;
+}
+BOOL XAPI W_AppendMenuA(HMENU h, UINT f, UINT id, LPCSTR s)
+{
+    int c = GetMenuItemCount(h);
+    BOOL r = AppendMenuA(h, f, id, s);
+    if (r) mins(h, c, f, s);
+    return r;
+}
+HMENU XAPI W_CreatePopupMenu(void) { HMENU h = CreatePopupMenu(); if (mdata) H_MenuData(h, 0, 5, 0); return h; }
+HMENU XAPI W_CreateMenu(void) { HMENU h = CreateMenu(); if (mdata) H_MenuData(h, 0, 5, 0); return h; }
 static BOOL isdef(HMENU h, UINT id)
 {
     int i = mdef_find(h);
@@ -784,7 +833,7 @@ BOOL XAPI X_GetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, LPMENUITEMINFOA mi)
     if (mask & MIIM_ID) mi->wID = sub ? pid_get(sub) : GetMenuItemID(h, pos);
     if (mask & MIIM_SUBMENU) mi->hSubMenu = sub;
     if (mask & MIIM_CHECKMARKS) { mi->hbmpChecked = NULL; mi->hbmpUnchecked = NULL; }
-    if (mask & MIIM_DATA) mi->dwItemData = 0;
+    if (mask & MIIM_DATA) mi->dwItemData = mdata ? H_MenuData(h, pos, 0, 0) : 0;
     return TRUE;
 }
 
@@ -820,6 +869,7 @@ BOOL XAPI X_SetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, LPCMENUITEMINFOA mi
         flags = MF_BYPOSITION | type | (st & (MF_GRAYED | MF_DISABLED | MF_CHECKED));
         if (sub) { flags |= MF_POPUP; id = (UINT)sub; }
         if (!ModifyMenuA(h, pos, flags, id, data)) return FALSE;
+        if (mask & MIIM_DATA) { mdata = 1; H_MenuData(h, pos, 4, mi->dwItemData); }
         if (sub && (mask & MIIM_ID)) pid_set(sub, mi->wID);
     }
     if (mask & MIIM_STATE) {
@@ -849,6 +899,11 @@ BOOL XAPI X_InsertMenuItemA(HMENU h, UINT item, BOOL bypos, LPCMENUITEMINFOA mi)
     if ((mask & MIIM_SUBMENU) && mi->hSubMenu) { flags |= MF_POPUP; id = (UINT)mi->hSubMenu; }
     if (!W_InsertMenuA(h, item, flags, id, data)) return FALSE;
     if ((flags & MF_POPUP) && (mask & MIIM_ID)) pid_set(mi->hSubMenu, id = mi->wID);
+    if (bypos && (mask & MIIM_DATA) && mi->dwItemData) {
+        UINT n = item, c = GetMenuItemCount(h) - 1;
+        mdata = 1;
+        H_MenuData(h, n < c ? n : c, 4, mi->dwItemData);
+    }
     if ((mask & MIIM_STATE) && (mi->fState & MFS_DEFAULT)) mdef_set(h, id);
     return TRUE;
 }
@@ -907,6 +962,40 @@ static LRESULT CALLBACK tpm_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     return DefWindowProcA(h, m, w, l);
 }
 
+/* TPM_BOTTOMALIGN / TPM_VCENTERALIGN, which Windows 3.1's TrackPopupMenu does
+   not know (it puts the menu's top at y and moves it up only as far as the
+   screen needs: NewShell's Start menu lay over the taskbar): the menu's height
+   is worked out here - owner-drawn items are measured by their owner, as Windows
+   will - and y moved up by it, or by half of it. */
+static int menu_height(HMENU hm, HWND owner)
+{
+    int i, n = GetMenuItemCount(hm), h = 2 * GetSystemMetrics(SM_CYBORDER) + 2, cy = GetSystemMetrics(SM_CYMENU);
+    for (i = 0; i < n; i++) {
+        UINT st = GetMenuState(hm, i, MF_BYPOSITION);
+        HMENU sub = GetSubMenu(hm, i);
+        DWORD data = mdata ? H_MenuData(hm, i, 0, 0) : 0;
+        /* a popup's state has its item count in the high byte, over MF_OWNERDRAW:
+           there, an item with data counts as owner-drawn */
+        if (sub ? data != 0 : (st & MF_OWNERDRAW) != 0) {
+            MEASUREITEMSTRUCT mi;
+            memset(&mi, 0, sizeof mi);
+            mi.CtlType = ODT_MENU;
+            mi.itemID = sub ? (UINT)sub : GetMenuItemID(hm, i);
+            mi.itemData = data;
+            mi.itemHeight = cy;
+            if (owner) SendMessageA(owner, WM_MEASUREITEM, 0, (LPARAM)&mi);
+            h += mi.itemHeight;
+        } else if (!sub && (st & MF_SEPARATOR)) h += cy / 2;
+        else h += cy;
+    }
+    return h;
+}
+static int menu_y(HMENU hm, UINT flags, int y, HWND owner)
+{
+    if (flags & 0x0020) return y - menu_height(hm, owner);            /* TPM_BOTTOMALIGN */
+    if (flags & 0x0010) return y - menu_height(hm, owner) / 2;        /* TPM_VCENTERALIGN */
+    return y;
+}
 BOOL XAPI X_TrackPopupMenuEx(HMENU hm, UINT flags, int x, int y, HWND hw, LPTPMPARAMS tp)
 {
     static const char cls[] = "W32SX_TPM";
@@ -915,7 +1004,16 @@ BOOL XAPI X_TrackPopupMenuEx(HMENU hm, UINT flags, int x, int y, HWND hw, LPTPMP
     HWND own;
     MSG m;
     BOOL r;
-    (void)tp;
+    y = menu_y(hm, flags, y, hw);
+    /* TPMPARAMS' rcExclude (Windows 95, NT): the menu is not to cover it; with
+       TPM_VERTICAL it goes above or below it (the Start menu above its button) */
+    if (tp && tp->cbSize >= sizeof(TPMPARAMS) && (flags & 0x0040)) {
+        int h = menu_height(hm, hw), cy = GetSystemMetrics(SM_CYSCREEN);
+        if (y < tp->rcExclude.bottom && y + h > tp->rcExclude.top) {
+            if (tp->rcExclude.top - h >= 0) y = tp->rcExclude.top - h;
+            else if (tp->rcExclude.bottom + h <= cy) y = tp->rcExclude.bottom;
+        }
+    }
     if (!(flags & TPM_RETURNCMD)) return TrackPopupMenu(hm, flags & 0x0E, x, y, 0, hw, NULL);
     hi = GetModuleHandleA(NULL);
     if (!GetClassInfoA(hi, cls, &wc)) {
@@ -932,6 +1030,12 @@ BOOL XAPI X_TrackPopupMenuEx(HMENU hm, UINT flags, int x, int y, HWND hw, LPTPMP
     DestroyWindow(own);
     tpm_owner = NULL;
     return r ? tpm_cmd : 0;
+}
+/* NT's TrackPopupMenu takes the flag too (NewShell's context menus use it) */
+BOOL XAPI W_TrackPopupMenu(HMENU hm, UINT flags, int x, int y, int res, HWND hw, CONST RECT *rc)
+{
+    (void)res;
+    return flags & TPM_RETURNCMD ? X_TrackPopupMenuEx(hm, flags, x, y, hw, NULL) : TrackPopupMenu(hm, flags & 0x0E, x, menu_y(hm, flags, y, hw), 0, hw, rc);
 }
 
 /* wParam's high word. A message from a 32-bit program to a 32-bit window
@@ -1045,7 +1149,98 @@ static LRESULT wpsend(HWND h, UINT m, WPARAM w, LPARAM l)
     wppop(k);
     return r;
 }
-LRESULT XAPI W_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l) { return wpsend(h, m, w, l); }
+/* Buttons with a picture (BM_SETIMAGE, BS_BITMAP / BS_ICON: Windows 95, NT 4.0
+   and NewShell's Start button), which Windows 3.1's buttons cannot show: the
+   picture is kept as a property and drawn over the button, centred (one pixel
+   lower right while it is pushed), whenever the button has painted itself. */
+#ifndef WM_CAPTURECHANGED
+#define WM_CAPTURECHANGED 0x0215
+#endif
+#ifndef BM_SETIMAGE
+#define BM_GETIMAGE 0x00F6
+#define BM_SETIMAGE 0x00F7
+#endif
+static LRESULT CALLBACK img_proc(HWND h, UINT m, WPARAM w, LPARAM l);
+static void img_draw(HWND h)
+{
+    HANDLE im = GetPropA(h, "W32SXImg");
+    BOOL icon = (BOOL)(DWORD)GetPropA(h, "W32SXIco");
+    RECT r;
+    HDC dc;
+    int x, y, cx, cy, p;
+    if (!im || !IsWindowVisible(h)) return;
+    GetClientRect(h, &r);
+    p = (SendMessageA(h, BM_GETSTATE, 0, 0) & 4) ? 1 : 0;
+    dc = GetDC(h);
+    if (icon) {
+        cx = GetSystemMetrics(SM_CXICON); cy = GetSystemMetrics(SM_CYICON);
+        DrawIcon(dc, (r.right - cx) / 2 + p, (r.bottom - cy) / 2 + p, (HICON)im);
+    } else {
+        BITMAP bm;
+        HDC md = CreateCompatibleDC(dc);
+        HGDIOBJ o;
+        GetObjectA(im, sizeof bm, &bm);
+        cx = bm.bmWidth; cy = bm.bmHeight;
+        x = (r.right - cx) / 2 + p; y = (r.bottom - cy) / 2 + p;
+        if (x < 3) x = 3 + p;
+        o = SelectObject(md, im);
+        SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
+        SetBkColor(dc, GetSysColor(COLOR_BTNFACE));
+        BitBlt(dc, x, y, cx < r.right - 6 ? cx : r.right - 6, cy < r.bottom - 6 ? cy : r.bottom - 6, md, 0, 0, SRCCOPY);
+        SelectObject(md, o);
+        DeleteDC(md);
+    }
+    ReleaseDC(h, dc);
+}
+static LRESULT CALLBACK img_proc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    WNDPROC old = (WNDPROC)GetPropA(h, "W32SXOld");
+    LRESULT r;
+    if (!old) return DefWindowProcA(h, m, w, l);
+    if (m == WM_NCDESTROY) {
+        RemovePropA(h, "W32SXImg"); RemovePropA(h, "W32SXIco"); RemovePropA(h, "W32SXOld");
+        SetWindowLongA(h, GWL_WNDPROC, (LONG)old);
+        return CallWindowProcA(old, h, m, w, l);
+    }
+    r = CallWindowProcA(old, h, m, w, l);
+    /* Windows NT's buttons send themselves BM_SETSTATE when clicked, and programs
+       that subclass them act on it (Explorer's Start button opens its menu);
+       Windows 3.1's change their state without the message */
+    if ((m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK || m == WM_LBUTTONUP) && !GetPropA(h, "W32SXIn")) {
+        SetPropA(h, "W32SXIn", (HANDLE)1);
+        SendMessageA(h, BM_SETSTATE, m != WM_LBUTTONUP && (SendMessageA(h, BM_GETSTATE, 0, 0) & 4), 0);
+        RemovePropA(h, "W32SXIn");
+    }
+    switch (m) {
+    case WM_PAINT: case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_MOUSEMOVE: case WM_KEYDOWN: case WM_KEYUP:
+    case WM_SETFOCUS: case WM_KILLFOCUS: case WM_ENABLE: case BM_SETSTATE: case BM_SETCHECK: case WM_CAPTURECHANGED:
+        img_draw(h);
+    }
+    return r;
+}
+static LRESULT button_image(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    HANDLE was = GetPropA(h, "W32SXImg");
+    if (m == BM_GETIMAGE) return (LRESULT)was;
+    SetPropA(h, "W32SXImg", (HANDLE)l);
+    SetPropA(h, "W32SXIco", (HANDLE)(DWORD)(w == IMAGE_ICON));
+    if (!GetPropA(h, "W32SXOld")) {
+        SetPropA(h, "W32SXOld", (HANDLE)GetWindowLongA(h, GWL_WNDPROC));
+        SetWindowLongA(h, GWL_WNDPROC, (LONG)img_proc);
+    }
+    InvalidateRect(h, NULL, TRUE);
+    return (LRESULT)was;
+}
+static BOOL isbutton(HWND h)
+{
+    char c[8];
+    return GetClassNameA(h, c, sizeof c) == 6 && !lstrcmpiA(c, "Button");
+}
+LRESULT XAPI W_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    if ((m == BM_SETIMAGE || m == BM_GETIMAGE) && isbutton(h)) return button_image(h, m, w, l);
+    return wpsend(h, m, w, l);
+}
 LRESULT XAPI W_SendDlgItemMessageA(HWND d, int id, UINT m, WPARAM w, LPARAM l)
 {
     int k = wppush(GetDlgItem(d, id), m, w);
@@ -2328,8 +2523,20 @@ int XAPI W_lstrlenA(LPCSTR a) { return a ? lstrlenA(a) : 0; }
 /* SystemParametersInfoA: the Windows 95 queries Windows 3.1 does not know.
    SPI_GETNONCLIENTMETRICS (Windows 95 programs and COMCTL32 4.70 take their
    caption, menu and status fonts from it; unanswered, they lay out with
-   zero-height fonts) and SPI_GETWORKAREA (the whole screen: WfW has no
-   taskbar). */
+   zero-height fonts) and SPI_GETWORKAREA (the screen without NewShell's taskbar,
+   if it is on an edge, as NSHOOK.DLL leaves it to maximized windows). */
+static void workarea(LPRECT r)
+{
+    HWND t = FindWindowA("Shell_TrayWnd", NULL);
+    RECT tr;
+    int cx = GetSystemMetrics(SM_CXSCREEN), cy = GetSystemMetrics(SM_CYSCREEN);
+    SetRect(r, 0, 0, cx, cy);
+    if (!t || !IsWindowVisible(t)) return;
+    GetWindowRect(t, &tr);
+    if (tr.right - tr.left >= cx - 4) { if (tr.top <= 0) r->top = tr.bottom; else if (tr.bottom >= cy) r->bottom = tr.top; }
+    else if (tr.bottom - tr.top >= cy - 4) { if (tr.left <= 0) r->left = tr.right; else if (tr.right >= cx) r->right = tr.left; }
+    if (r->right <= r->left || r->bottom <= r->top) SetRect(r, 0, 0, cx, cy);
+}
 static void spi_font(LOGFONTA *lf, const char *face, int pt, int weight)
 {
     HDC dc = GetDC(NULL);
@@ -2341,10 +2548,38 @@ static void spi_font(LOGFONTA *lf, const char *face, int pt, int weight)
     lstrcpyA(lf->lfFaceName, face);
     ReleaseDC(NULL, dc);
 }
+/* GetSystemMetrics: the Windows 95 and NT 4.0 metrics (45 and up), which Windows
+   3.1 answers with 0 (NewShell's taskbar sized its buttons and small icons by
+   them and drew nothing) */
+int XAPI W_GetSystemMetrics(int i)
+{
+    int r = GetSystemMetrics(i), cy;
+    if (r || i < 43) return r;
+    switch (i) {
+    case 43: return 2;                                  /* SM_CMOUSEBUTTONS */
+    case 45: case 46: return 2;                         /* SM_CXEDGE, SM_CYEDGE */
+    case 47: return 160 + 6;                            /* SM_CXMINSPACING */
+    case 48: return 24 + 6;
+    case 49: case 50: return 16;                        /* SM_CXSMICON, SM_CYSMICON */
+    case 51: cy = GetSystemMetrics(SM_CYCAPTION) * 3 / 4; return cy < 16 ? 16 : cy;   /* SM_CYSMCAPTION */
+    case 52: case 53: cy = GetSystemMetrics(SM_CYCAPTION) * 3 / 4; return (cy < 16 ? 16 : cy) - 1;
+    case 54: case 55: return GetSystemMetrics(SM_CYMENU) - 1;   /* SM_CXMENUSIZE, SM_CYMENUSIZE */
+    case 57: return 160;                                /* SM_CXMINIMIZED */
+    case 58: return 24;
+    case 59: case 61: return GetSystemMetrics(SM_CXSCREEN) + 2 * GetSystemMetrics(SM_CXFRAME);   /* MAXTRACK, MAXIMIZED */
+    case 60: case 62: return GetSystemMetrics(SM_CYSCREEN) + 2 * GetSystemMetrics(SM_CYFRAME);
+    case 63: return 1;                                  /* SM_NETWORK */
+    case 68: case 69: return 4;                         /* SM_CXDRAG, SM_CYDRAG */
+    case 71: return LOWORD(GetMenuCheckMarkDimensions());   /* SM_CXMENUCHECK */
+    case 72: return HIWORD(GetMenuCheckMarkDimensions());
+    }
+    return 0;
+}
+
 BOOL XAPI W_SystemParametersInfoA(UINT a, UINT ui, PVOID pv, UINT f)
 {
     if (a == SPI_GETWORKAREA && pv) {
-        SetRect((LPRECT)pv, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        workarea((LPRECT)pv);
         return TRUE;
     }
     if (a == SPI_GETNONCLIENTMETRICS && pv) {

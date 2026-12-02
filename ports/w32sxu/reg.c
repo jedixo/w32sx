@@ -351,3 +351,35 @@ LONG UAPI U_RegNotifyChangeKeyValue(HKEY h, BOOL sub, DWORD filter, HANDLE ev, B
     (void)h; (void)sub; (void)filter; (void)ev; (void)async;
     return ERROR_SUCCESS;
 }
+
+/* Security: Windows for Workgroups has one user and no privileges. NT programs
+   ask for one before they act (NewShell's Shut Down: SeShutdownPrivilege
+   before ExitWindowsEx; it did nothing when OpenProcessToken failed), so a
+   process has a token and every privilege. */
+#define TOKEN_PSEUDO ((HANDLE)0xC1F00001u)
+BOOL UAPI U_OpenProcessToken(HANDLE p, DWORD acc, PHANDLE t) { (void)p; (void)acc; if (t) *t = TOKEN_PSEUDO; return TRUE; }
+BOOL UAPI U_OpenThreadToken(HANDLE th, DWORD acc, BOOL self, PHANDLE t) { (void)th; (void)acc; (void)self; if (t) *t = TOKEN_PSEUDO; return TRUE; }
+BOOL UAPI U_LookupPrivilegeValueW(LPCWSTR sys, LPCWSTR name, PLUID l)
+{
+    DWORD h = 5381;
+    (void)sys;
+    while (name && *name) h = h * 33 + *name++;
+    if (l) { l->LowPart = (h & 0xFFFF) | 2; l->HighPart = 0; }
+    return TRUE;
+}
+BOOL UAPI U_LookupPrivilegeValueA(LPCSTR sys, LPCSTR name, PLUID l)
+{
+    DWORD h = 5381;
+    (void)sys;
+    while (name && *name) h = h * 33 + (BYTE)*name++;
+    if (l) { l->LowPart = (h & 0xFFFF) | 2; l->HighPart = 0; }
+    return TRUE;
+}
+BOOL UAPI U_AdjustTokenPrivileges(HANDLE t, BOOL all, PTOKEN_PRIVILEGES np, DWORD cb, PTOKEN_PRIVILEGES pp, PDWORD rl)
+{
+    (void)t; (void)all; (void)np;
+    if (pp && cb >= sizeof(DWORD)) pp->PrivilegeCount = 0;
+    if (rl) *rl = sizeof(DWORD);
+    SetLastError(ERROR_SUCCESS);
+    return TRUE;
+}

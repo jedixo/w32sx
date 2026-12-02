@@ -425,6 +425,45 @@ static const BYTE *menuex_items(HMENU m, const BYTE *p)
     }
 }
 
+/* W32SX: the data of menu items (MENUITEMINFO's dwItemData, an owner-drawn item's
+   in InsertMenu), which Windows 3.1 gives only to WM_MEASUREITEM and WM_DRAWITEM.
+   Kept by menu and position; W32SX's wrappers of the menu functions tell of every
+   item inserted (op 1, 3 with data), taken out (2) and set (4), and of new menus (5);
+   op 0 asks. (Explorer's Send To menu finds its target by it.) */
+#define MD_N 512
+static struct { HMENU m; int pos; DWORD d; } md[MD_N];
+static int mdn;
+DWORD UAPI H_MenuData(HMENU m, int pos, DWORD op, DWORD d)
+{
+    int i, o;
+    if (op == 1 || op == 3) {
+        for (i = 0; i < mdn; i++) if (md[i].m == m && md[i].pos >= pos) md[i].pos++;
+    } else if (op == 2) {
+        for (i = o = 0; i < mdn; i++) {
+            if (md[i].m == m && md[i].pos == pos) continue;
+            md[o] = md[i];
+            if (md[o].m == m && md[o].pos > pos) md[o].pos--;
+            o++;
+        }
+        mdn = o;
+        return 0;
+    } else if (op == 5) {
+        for (i = o = 0; i < mdn; i++) if (md[i].m != m && IsMenu(md[i].m)) md[o++] = md[i];
+        mdn = o;
+        return 0;
+    }
+    for (i = 0; i < mdn; i++) if (md[i].m == m && md[i].pos == pos) break;
+    if (op == 0) return i < mdn ? md[i].d : 0;
+    if (op == 1) return 0;
+    if (i == mdn) {
+        if (mdn == MD_N) H_MenuData(NULL, 0, 5, 0);
+        if (mdn == MD_N) return 0;
+        i = mdn++;
+    }
+    md[i].m = m; md[i].pos = pos; md[i].d = d;
+    return 0;
+}
+
 /* W32SX: LoadMenuA / LoadMenuIndirectA with a version-1 template */
 HMENU UAPI H_MenuEx(LPCVOID t)
 {

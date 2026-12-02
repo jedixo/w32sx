@@ -60,7 +60,9 @@ Menus          GetMenuItemInfoA, SetMenuItemInfoA, InsertMenuItemA,
                Windows 3.1 menus do not have, are kept here; GetMenuItemInfo,
                InsertMenu, DeleteMenu, RemoveMenu, EnableMenuItem and
                GetMenuState find the items by them (NewShell's Explorer fills
-               its File menu so)
+               its File menu so). The data of items (dwItemData, owner-drawn
+               items) is kept by W32SXU (H_MenuData); Windows 3.1 has no call
+               to read it. TrackPopupMenu takes TPM_RETURNCMD, as NT's does
 Control IDs    GetDlgCtrlID and GetWindowLongA(GWL_ID) give the 16-bit ID
                zero-extended, as NT gives a dialog template's IDs; Win32s
                sign-extended IDs of 8000h and up (NewShell's tree view, A003h,
@@ -182,6 +184,16 @@ Registry       RegOpenKey, RegCreateKey(Ex), RegQueryValue(Ex), RegSetValue(Ex),
                RegEnumKey, RegDeleteKey and RegCloseKey on HKEY_CURRENT_USER,
                HKEY_LOCAL_MACHINE and HKEY_USERS go to W32SXU's registry
                (WINDOWS\WIN32REG.INI); HKEY_CLASSES_ROOT stays Win32s's
+Taskbars       (what NewShell's Explorer needs as the shell, ports\newshell)
+               GetSystemMetrics 43 and up (Windows 3.1 gives 0): small icons,
+               edges, minimized size and the like; SystemParametersInfo
+               SPI_GETWORKAREA (the screen less Shell_TrayWnd); pictures on
+               buttons (BM_SETIMAGE, BM_GETIMAGE: a subclass draws the bitmap
+               or icon, and sends BM_SETSTATE on clicks); TrackPopupMenu(Ex)
+               with TPM_BOTTOMALIGN, TPM_VCENTERALIGN and TPMPARAMS' rcExclude
+               with TPM_VERTICAL (the menu's height from WM_MEASUREITEM of its
+               owner-drawn items; a popup item's GetMenuState has its item
+               count over MF_OWNERDRAW)
 
 Not possible this way
 ---------------------
@@ -202,8 +214,8 @@ compiles w32sx.c (with dibsect.c) with Open Watcom C without its run-time
 library, resolves every Win32 call it makes to the absolute address of that
 export in the original W32SCOMB.DLL, links and rebases the result to start at
 RVA 0x3D000, appends it as section .w32sx and points the stubs' export entries
-at it. The image is 0x45000 bytes; images up to 0x50000 have been tested
-(build.py's limit). Each W32SXU function costs a 10-byte thunk here
+at it. The image is 0x4F000 bytes; up to 0xA0000 fit (W32SKRNL.DLL
+is next), tested to 0x92000. Each W32SXU function costs a 10-byte thunk here
 (uthunks.asm, generated from UNICODE\ulist.txt).
 
     python BUILD.PY W32SCOMB.DLL(original) W32SX.DLL [WATCOM directory]
