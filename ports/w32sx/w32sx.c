@@ -1193,6 +1193,12 @@ static LRESULT wpsend(HWND h, UINT m, WPARAM w, LPARAM l)
 #define BM_SETIMAGE 0x00F7
 #endif
 static LRESULT CALLBACK img_proc(HWND h, UINT m, WPARAM w, LPARAM l);
+static BOOL isbutton(HWND h);
+/* pictures on statics too (STM_SETIMAGE, SS_BITMAP / SS_ICON: Windows 3.1's
+   statics show only icons from resources): the taskbar's Properties sheet shows
+   its preview so; at the top left, or centred with SS_CENTERIMAGE */
+#define STM_SETIMAGE_ 0x0172
+#define STM_GETIMAGE_ 0x0173
 static void img_draw(HWND h)
 {
     HANDLE im = GetPropA(h, "W32SXImg");
@@ -1202,6 +1208,28 @@ static void img_draw(HWND h)
     int x, y, cx, cy, p;
     if (!im || !IsWindowVisible(h)) return;
     GetClientRect(h, &r);
+    if (!isbutton(h)) {                         /* a static */
+        dc = GetDC(h);
+        if (icon) {
+            cx = GetSystemMetrics(SM_CXICON); cy = GetSystemMetrics(SM_CYICON);
+            x = y = 0;
+            if (GetWindowLongA(h, GWL_STYLE) & 0x200) { x = (r.right - cx) / 2; y = (r.bottom - cy) / 2; }
+            DrawIcon(dc, x, y, (HICON)im);
+        } else {
+            BITMAP bm;
+            HDC md = CreateCompatibleDC(dc);
+            HGDIOBJ o;
+            GetObjectA(im, sizeof bm, &bm);
+            x = y = 0;
+            if (GetWindowLongA(h, GWL_STYLE) & 0x200) { x = (r.right - bm.bmWidth) / 2; y = (r.bottom - bm.bmHeight) / 2; }
+            o = SelectObject(md, im);
+            BitBlt(dc, x, y, bm.bmWidth, bm.bmHeight, md, 0, 0, SRCCOPY);
+            SelectObject(md, o);
+            DeleteDC(md);
+        }
+        ReleaseDC(h, dc);
+        return;
+    }
     p = (SendMessageA(h, BM_GETSTATE, 0, 0) & 4) ? 1 : 0;
     dc = GetDC(h);
     if (icon) {
@@ -1238,7 +1266,7 @@ static LRESULT CALLBACK img_proc(HWND h, UINT m, WPARAM w, LPARAM l)
     /* Windows NT's buttons send themselves BM_SETSTATE when clicked, and programs
        that subclass them act on it (Explorer's Start button opens its menu);
        Windows 3.1's change their state without the message */
-    if ((m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK || m == WM_LBUTTONUP) && !GetPropA(h, "W32SXIn")) {
+    if ((m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK || m == WM_LBUTTONUP) && !GetPropA(h, "W32SXIn") && isbutton(h)) {
         SetPropA(h, "W32SXIn", (HANDLE)1);
         SendMessageA(h, BM_SETSTATE, m != WM_LBUTTONUP && (SendMessageA(h, BM_GETSTATE, 0, 0) & 4), 0);
         RemovePropA(h, "W32SXIn");
@@ -1253,7 +1281,7 @@ static LRESULT CALLBACK img_proc(HWND h, UINT m, WPARAM w, LPARAM l)
 static LRESULT button_image(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     HANDLE was = GetPropA(h, "W32SXImg");
-    if (m == BM_GETIMAGE) return (LRESULT)was;
+    if (m == BM_GETIMAGE || m == STM_GETIMAGE_) return (LRESULT)was;
     SetPropA(h, "W32SXImg", (HANDLE)l);
     SetPropA(h, "W32SXIco", (HANDLE)(DWORD)(w == IMAGE_ICON));
     if (!GetPropA(h, "W32SXOld")) {
@@ -1268,15 +1296,27 @@ static BOOL isbutton(HWND h)
     char c[8];
     return GetClassNameA(h, c, sizeof c) == 6 && !lstrcmpiA(c, "Button");
 }
+static BOOL isstatic(HWND h)
+{
+    char c[8];
+    return GetClassNameA(h, c, sizeof c) == 6 && !lstrcmpiA(c, "Static");
+}
 LRESULT XAPI W_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     if ((m == BM_SETIMAGE || m == BM_GETIMAGE) && isbutton(h)) return button_image(h, m, w, l);
+    if ((m == STM_SETIMAGE_ || m == STM_GETIMAGE_) && isstatic(h)) return button_image(h, m, w, l);
     return wpsend(h, m, w, l);
 }
 LRESULT XAPI W_SendDlgItemMessageA(HWND d, int id, UINT m, WPARAM w, LPARAM l)
 {
-    int k = wppush(GetDlgItem(d, id), m, w);
-    LRESULT r = SendDlgItemMessageA(d, id, m, w, l);
+    int k;
+    LRESULT r;
+    if (m == BM_SETIMAGE || m == BM_GETIMAGE || m == STM_SETIMAGE_ || m == STM_GETIMAGE_) {
+        HWND c = GetDlgItem(d, id);
+        return c ? W_SendMessageA(c, m, w, l) : 0;
+    }
+    k = wppush(GetDlgItem(d, id), m, w);
+    r = SendDlgItemMessageA(d, id, m, w, l);
     wppop(k);
     return r;
 }

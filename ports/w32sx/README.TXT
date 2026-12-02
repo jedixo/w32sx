@@ -189,7 +189,8 @@ Taskbars       (what NewShell's Explorer needs as the shell, ports\newshell)
                edges, minimized size and the like; SystemParametersInfo
                SPI_GETWORKAREA (the screen less Shell_TrayWnd); pictures on
                buttons (BM_SETIMAGE, BM_GETIMAGE: a subclass draws the bitmap
-               or icon, and sends BM_SETSTATE on clicks); TrackPopupMenu(Ex)
+               or icon, and sends BM_SETSTATE on clicks) and on statics
+               (STM_SETIMAGE, STM_GETIMAGE: the taskbar's Properties preview); TrackPopupMenu(Ex)
                with TPM_BOTTOMALIGN, TPM_VCENTERALIGN and TPMPARAMS' rcExclude
                with TPM_VERTICAL (the menu's height from WM_MEASUREITEM of its
                owner-drawn items; a popup item's GetMenuState has its item
