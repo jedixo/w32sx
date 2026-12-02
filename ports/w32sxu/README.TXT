@@ -177,6 +177,11 @@ checks).
 The access tokens (OpenProcessToken, OpenThreadToken, LookupPrivilegeValue,
 AdjustTokenPrivileges) answer as for an administrator: a shell asks for the
 shutdown privilege before it ends Windows.
+IsDialogMessageW passes only keyboard messages to Windows 3.1's
+IsDialogMessage (the program dispatches the rest itself, to the same effect):
+given a mouse message in a property sheet, a dialog with dialogs in it,
+Windows 3.1's asked every window on the screen for WM_GETDLGCODE at each
+message after a click on OK, which never got it (Explorer's View Options).
 FindFirstFileW for one file (no wildcards) gives Win32s's search handle back
 at once and returns a stand-in that FindNextFileW ends and W32SX's FindClose
 takes: Win32s has few search handles, and NewShell's Control Panel folder

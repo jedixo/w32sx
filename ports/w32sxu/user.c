@@ -234,7 +234,14 @@ LONG UAPI U_DispatchMessageW(CONST MSG *m)
 
 BOOL UAPI U_IsDialogMessageW(HWND h, LPMSG m)
 {
-    MSG t = *m;
+    MSG t;
+    /* only keyboard messages are a dialog's to handle (the rest the program
+       dispatches itself, to the same effect): Windows 3.1's, given a mouse
+       message in a property sheet (a dialog with dialogs in it), went through
+       every window on the screen asking WM_GETDLGCODE, at each message after
+       a click on its OK button, which never got it (Explorer's View Options) */
+    if (!m || m->message < WM_KEYFIRST || m->message > WM_KEYLAST) return FALSE;
+    t = *m;
     msg_w2a(&t);
     return IsDialogMessageA(h, &t);
 }
