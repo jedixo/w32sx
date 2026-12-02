@@ -177,6 +177,10 @@ checks).
 The access tokens (OpenProcessToken, OpenThreadToken, LookupPrivilegeValue,
 AdjustTokenPrivileges) answer as for an administrator: a shell asks for the
 shutdown privilege before it ends Windows.
+FindFirstFileW for one file (no wildcards) gives Win32s's search handle back
+at once and returns a stand-in that FindNextFileW ends and W32SX's FindClose
+takes: Win32s has few search handles, and NewShell's Control Panel folder
+leaves one open per applet (every folder failed after it, "not enough memory").
 GetDateFormatW without a format formats the date itself where Win32s's
 GetDateFormatA fails (DATE_LONGDATE): WIN.INI [intl] sLongDate/sShortDate.
 

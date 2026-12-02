@@ -204,6 +204,14 @@ LONG XAPI W_GetWindowLongA(HWND h, int i)
    CreateWindowExW (W32SXU) comes here too. */
 VOID XAPI H_WinOwn(HWND h);
 
+/* FindClose of W32SXU's handle for a search of one file (U_FindFirstFileW: it has
+   already given Win32s's back) */
+BOOL XAPI W_FindClose(HANDLE h)
+{
+    if (h == (HANDLE)0x7FFFF00Du) return TRUE;
+    return FindClose(h);
+}
+
 /* Windows 95's system colours past Windows 3.1's 0-20: COLOR_3DDKSHADOW,
    COLOR_3DLIGHT, COLOR_INFOTEXT, COLOR_INFOBK (tooltips; Windows 3.1 answers
    black, so they were black boxes with black text). WIN.INI [colors] under

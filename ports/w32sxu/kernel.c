@@ -380,13 +380,25 @@ static void slog(const char *tag, LPCSTR v)
 #endif
 
 
+/* A search for one file (no wildcards) gets its answer and gives Win32s's handle
+   back at once: the program gets ONEFIND, which FindNextFile ends and W32SX's
+   FindClose takes. Win32s has few search handles; NewShell's Control Panel
+   folder looks up its .CPL file once per applet and never closes the search
+   (NT has handles enough): after it every folder was "not accessible.
+   Storage to process this request is not available". */
+#define ONEFIND ((HANDLE)0x7FFFF00Du)
 HANDLE UAPI U_FindFirstFileW(LPCWSTR n, LPWIN32_FIND_DATAW w)
 {
     WIN32_FIND_DATAA a;
     HANDLE r;
+    const WCHAR *s;
+    BOOL wild = FALSE;
     tslice();
     r = lfirst(n, &a);
-    if (r != INVALID_HANDLE_VALUE) fd_a2w(&a, w);
+    if (r == INVALID_HANDLE_VALUE) return r;
+    fd_a2w(&a, w);
+    for (s = n; *s; s++) if (*s == '*' || *s == '?') wild = TRUE;
+    if (!wild && lfslot(r) < 0) { FindClose(r); r = ONEFIND; }
     return r;
 }
 
@@ -394,6 +406,7 @@ BOOL UAPI U_FindNextFileW(HANDLE h, LPWIN32_FIND_DATAW w)
 {
     WIN32_FIND_DATAA a;
     tslice();
+    if (h == ONEFIND) { SetLastError(ERROR_NO_MORE_FILES); return FALSE; }
     if (!lnext(h, &a)) return FALSE;
     fd_a2w(&a, w);
     return TRUE;
