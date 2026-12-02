@@ -193,7 +193,9 @@ Taskbars       (what NewShell's Explorer needs as the shell, ports\newshell)
                with TPM_BOTTOMALIGN, TPM_VCENTERALIGN and TPMPARAMS' rcExclude
                with TPM_VERTICAL (the menu's height from WM_MEASUREITEM of its
                owner-drawn items; a popup item's GetMenuState has its item
-               count over MF_OWNERDRAW)
+               count over MF_OWNERDRAW); owner-drawn separators (Windows 3.1
+               draws every separator itself, across the Start menu's banner)
+               become owner-drawn disabled items, reported as separators
 
 Not possible this way
 ---------------------

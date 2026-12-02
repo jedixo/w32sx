@@ -880,8 +880,68 @@ int UAPI U_##fn(LCID lc, DWORD fl, CONST ST *t, LPCWSTR f, LPWSTR b, int n) \
     if (!n) return MultiByteToWideChar(CP_ACP, 0, a, r, NULL, 0); \
     return MultiByteToWideChar(CP_ACP, 0, a, r, b, n); \
 }
-DTFMT(GetDateFormatW, GetDateFormatA, SYSTEMTIME)
 DTFMT(GetTimeFormatW, GetTimeFormatA, SYSTEMTIME)
+
+/* GetDateFormat without a format, where Win32s's fails (DATE_LONGDATE: the
+   taskbar clock's tooltip came out empty, so it never showed): the date in
+   WIN.INI [intl] sLongDate / sShortDate, as Windows for Workgroups' International
+   settings set them; the names from GetLocaleInfoA, else English */
+static const char *const dnames[7] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday" };
+static const char *const mnames[12] = { "January", "February", "March", "April", "May", "June", "July",
+                                        "August", "September", "October", "November", "December" };
+static int dtname(char *o, int day, int idx, int abbr)
+{
+    /* LOCALE_SDAYNAME1 is Monday; SYSTEMTIME's wDayOfWeek 0 is Sunday */
+    LCTYPE t = day ? (abbr ? LOCALE_SABBREVDAYNAME1 : LOCALE_SDAYNAME1) + (idx + 6) % 7
+                   : (abbr ? LOCALE_SABBREVMONTHNAME1 : LOCALE_SMONTHNAME1) + idx;
+    int n = GetLocaleInfoA(LOCALE_USER_DEFAULT, t, o, 40);
+    if (n > 1) return n - 1;
+    lstrcpyA(o, day ? dnames[idx] : mnames[idx]);
+    if (abbr) o[3] = 0;
+    return lstrlenA(o);
+}
+static int datefmt(DWORD fl, const SYSTEMTIME *t, char *o, int size)
+{
+    char fmt[80], *p, *s = o;
+    SYSTEMTIME now;
+    if (!t) { GetLocalTime(&now); t = &now; }
+    if (fl & DATE_LONGDATE) GetProfileStringA("intl", "sLongDate", "dddd, MMMM dd, yyyy", fmt, sizeof fmt);
+    else GetProfileStringA("intl", "sShortDate", "M/d/yy", fmt, sizeof fmt);
+    for (p = fmt; *p && s - o < size - 48; ) {
+        char c = *p;
+        int k = 0;
+        if (c == '\'') {                       /* quoted text */
+            for (p++; *p && *p != '\''; ) *s++ = *p++;
+            if (*p) p++;
+            continue;
+        }
+        if (c != 'd' && c != 'M' && c != 'y') { *s++ = *p++; continue; }
+        while (p[k] == c) k++;
+        p += k;
+        if (c == 'd') {
+            if (k >= 4) s += dtname(s, 1, t->wDayOfWeek, 0);
+            else if (k == 3) s += dtname(s, 1, t->wDayOfWeek, 1);
+            else s += wsprintfA(s, k == 2 ? "%02u" : "%u", t->wDay);
+        } else if (c == 'M') {
+            if (k >= 4) s += dtname(s, 0, t->wMonth - 1, 0);
+            else if (k == 3) s += dtname(s, 0, t->wMonth - 1, 1);
+            else s += wsprintfA(s, k == 2 ? "%02u" : "%u", t->wMonth);
+        } else s += wsprintfA(s, k >= 3 ? "%u" : "%02u", k >= 3 ? t->wYear : t->wYear % 100);
+    }
+    *s++ = 0;
+    return (int)(s - o);
+}
+int UAPI U_GetDateFormatW(LCID lc, DWORD fl, CONST SYSTEMTIME *t, LPCWSTR f, LPWSTR b, int n)
+{
+    char a[256];
+    LPSTR fs = wa(f);
+    int r = GetDateFormatA(lc, fl, t, fs, a, sizeof a);
+    ufree(fs);
+    if (!r && f) return 0;
+    if (!r) r = datefmt(fl, t, a, sizeof a);
+    if (!n) return MultiByteToWideChar(CP_ACP, 0, a, r, NULL, 0);
+    return MultiByteToWideChar(CP_ACP, 0, a, r, b, n);
+}
 
 int UAPI U_GetNumberFormatW(LCID lc, DWORD fl, LPCWSTR v, CONST NUMBERFMTW *f, LPWSTR b, int n)
 {

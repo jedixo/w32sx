@@ -750,6 +750,26 @@ static BOOL mpos(HMENU *h, UINT *n, UINT f)           /* an item by command -> b
     *h = m; *n = p;
     return TRUE;
 }
+/* Owner-drawn separators (MFT_SEPARATOR | MFT_OWNERDRAW: the Start menu's, which
+   Explorer draws with its banner beside it): Windows 3.1 draws any separator itself,
+   a line across the whole menu, through the banner. They become owner-drawn items,
+   disabled, with the command ODSEP; the functions that read items report them as
+   separators again. */
+#define ODSEP 0xFFFEu
+static UINT odsep(UINT f, UINT *id)
+{
+    if ((f & (MF_SEPARATOR | MF_OWNERDRAW)) == (MF_SEPARATOR | MF_OWNERDRAW) && !(f & MF_POPUP)) {
+        f = (f & ~MF_SEPARATOR) | MF_DISABLED;
+        *id = ODSEP;
+    }
+    return f;
+}
+static UINT odsep_state(HMENU h, int pos, UINT st)
+{
+    if (st != (UINT)-1 && (st & MF_OWNERDRAW) && !GetSubMenu(h, pos) && GetMenuItemID(h, pos) == ODSEP)
+        st = (st | MF_SEPARATOR) & ~(MF_DISABLED | MF_GRAYED);
+    return st;
+}
 static void mins(HMENU h, int pos, UINT f, LPCSTR s)
 {
     if ((f & MF_OWNERDRAW) && s) mdata = 1;
@@ -772,13 +792,20 @@ BOOL XAPI W_RemoveMenu(HMENU h, UINT n, UINT f)
     return r;
 }
 BOOL XAPI W_EnableMenuItem(HMENU h, UINT n, UINT f) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return EnableMenuItem(h, n, f); }
-UINT XAPI W_GetMenuState(HMENU h, UINT n, UINT f) { if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION; return GetMenuState(h, n, f); }
+UINT XAPI W_GetMenuState(HMENU h, UINT n, UINT f)
+{
+    UINT st;
+    if (pidcmd(&h, &n, f)) f |= MF_BYPOSITION;
+    st = GetMenuState(h, n, f);
+    return (f & MF_BYPOSITION) ? odsep_state(h, n, st) : st;
+}
 BOOL XAPI W_InsertMenuA(HMENU h, UINT n, UINT f, UINT id, LPCSTR s)
 {
     UINT c;
     BOOL r;
     if (((mdata || (f & MF_OWNERDRAW)) && mpos(&h, &n, f)) || pidcmd(&h, &n, f)) f |= MF_BYPOSITION;
     c = GetMenuItemCount(h);
+    f = odsep(f, &id);
     r = InsertMenuA(h, n, f, id, s);
     if (r) mins(h, (f & MF_BYPOSITION) && n < c ? n : c, f, s);
     return r;
@@ -786,7 +813,9 @@ BOOL XAPI W_InsertMenuA(HMENU h, UINT n, UINT f, UINT id, LPCSTR s)
 BOOL XAPI W_AppendMenuA(HMENU h, UINT f, UINT id, LPCSTR s)
 {
     int c = GetMenuItemCount(h);
-    BOOL r = AppendMenuA(h, f, id, s);
+    BOOL r;
+    f = odsep(f, &id);
+    r = AppendMenuA(h, f, id, s);
     if (r) mins(h, c, f, s);
     return r;
 }
@@ -803,7 +832,7 @@ static UINT itemstate(HMENU h, int pos, HMENU *sub)
     UINT st = GetMenuState(h, pos, MF_BYPOSITION);
     *sub = GetSubMenu(h, pos);
     if (st != (UINT)-1 && *sub) st &= 0xFF;     /* high byte = item count */
-    return st;
+    return odsep_state(h, pos, st);
 }
 
 BOOL XAPI X_GetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, LPMENUITEMINFOA mi)
@@ -830,7 +859,7 @@ BOOL XAPI X_GetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, LPMENUITEMINFOA mi)
     if (mask & MIIM_STATE)
         mi->fState = ((st & (MF_GRAYED | MF_DISABLED)) ? MFS_GRAYED : 0) | (st & (MF_CHECKED | MF_HILITE)) |
                      (isdef(h, posid(h, pos)) ? MFS_DEFAULT : 0);
-    if (mask & MIIM_ID) mi->wID = sub ? pid_get(sub) : GetMenuItemID(h, pos);
+    if (mask & MIIM_ID) mi->wID = sub ? pid_get(sub) : (st & MF_SEPARATOR) ? 0 : GetMenuItemID(h, pos);
     if (mask & MIIM_SUBMENU) mi->hSubMenu = sub;
     if (mask & MIIM_CHECKMARKS) { mi->hbmpChecked = NULL; mi->hbmpUnchecked = NULL; }
     if (mask & MIIM_DATA) mi->dwItemData = mdata ? H_MenuData(h, pos, 0, 0) : 0;
@@ -863,11 +892,14 @@ BOOL XAPI X_SetMenuItemInfoA(HMENU h, UINT item, BOOL bypos, LPCMENUITEMINFOA mi
         if (mask & (MIIM_TYPE | MIIM_FTYPE)) type = mi->fType & TYPEBITS;
         if (mask & (MIIM_TYPE | MIIM_STRING)) data = mi->dwTypeData;
         if ((type & MF_OWNERDRAW) && (mask & MIIM_DATA)) data = (LPCSTR)mi->dwItemData;
-        if (type & MF_SEPARATOR) data = NULL;
+        if ((type & MF_SEPARATOR) && !(type & MF_OWNERDRAW)) data = NULL;
+        if ((type & MF_OWNERDRAW) && !(mask & MIIM_DATA) && mdata) data = (LPCSTR)H_MenuData(h, pos, 0, 0);
         id = (mask & MIIM_ID) ? mi->wID : GetMenuItemID(h, pos);
         if (mask & MIIM_SUBMENU) sub = mi->hSubMenu;
         flags = MF_BYPOSITION | type | (st & (MF_GRAYED | MF_DISABLED | MF_CHECKED));
         if (sub) { flags |= MF_POPUP; id = (UINT)sub; }
+        else if (!(type & MF_SEPARATOR) && id == ODSEP) id = 0;
+        flags = odsep(flags, &id);
         if (!ModifyMenuA(h, pos, flags, id, data)) return FALSE;
         if (mask & MIIM_DATA) { mdata = 1; H_MenuData(h, pos, 4, mi->dwItemData); }
         if (sub && (mask & MIIM_ID)) pid_set(sub, mi->wID);
@@ -890,7 +922,7 @@ BOOL XAPI X_InsertMenuItemA(HMENU h, UINT item, BOOL bypos, LPCMENUITEMINFOA mi)
     if (mask & (MIIM_TYPE | MIIM_FTYPE)) flags |= mi->fType & TYPEBITS;
     if (mask & (MIIM_TYPE | MIIM_STRING)) data = mi->dwTypeData;
     if ((flags & MF_OWNERDRAW) && (mask & MIIM_DATA)) data = (LPCSTR)mi->dwItemData;
-    if (flags & MF_SEPARATOR) data = NULL;
+    if ((flags & MF_SEPARATOR) && !(flags & MF_OWNERDRAW)) data = NULL;
     if (mask & MIIM_STATE) {
         if (mi->fState & MFS_GRAYED) flags |= MF_GRAYED;
         if (mi->fState & MFS_CHECKED) flags |= MF_CHECKED;

@@ -171,6 +171,8 @@ checks).
 The access tokens (OpenProcessToken, OpenThreadToken, LookupPrivilegeValue,
 AdjustTokenPrivileges) answer as for an administrator: a shell asks for the
 shutdown privilege before it ends Windows.
+GetDateFormatW without a format formats the date itself where Win32s's
+GetDateFormatA fails (DATE_LONGDATE): WIN.INI [intl] sLongDate/sShortDate.
 
 Long file names
 ---------------
