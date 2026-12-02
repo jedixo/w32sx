@@ -204,6 +204,43 @@ LONG XAPI W_GetWindowLongA(HWND h, int i)
    CreateWindowExW (W32SXU) comes here too. */
 VOID XAPI H_WinOwn(HWND h);
 
+/* Windows 95's system colours past Windows 3.1's 0-20: COLOR_3DDKSHADOW,
+   COLOR_3DLIGHT, COLOR_INFOTEXT, COLOR_INFOBK (tooltips; Windows 3.1 answers
+   black, so they were black boxes with black text). WIN.INI [colors] under
+   Windows 95's names, else its defaults. */
+static COLORREF xcolor(int i)
+{
+    static const char *const key[4] = { "ButtonDkShadow", "ButtonLight", "InfoText", "InfoWindow" };
+    static const COLORREF def[4] = { RGB(0, 0, 0), RGB(192, 192, 192), RGB(0, 0, 0), RGB(255, 255, 225) };
+    char s[20];
+    int r, g, b;
+    if (GetProfileStringA("colors", key[i - 21], "", s, sizeof s)) {
+        char *p = s;
+        r = 0; while (*p >= '0' && *p <= '9') r = r * 10 + *p++ - '0';
+        while (*p == ' ') p++;
+        g = 0; while (*p >= '0' && *p <= '9') g = g * 10 + *p++ - '0';
+        while (*p == ' ') p++;
+        b = 0; while (*p >= '0' && *p <= '9') b = b * 10 + *p++ - '0';
+        return RGB(r, g, b);
+    }
+    if (i == 22) return GetSysColor(COLOR_BTNFACE);
+    return def[i - 21];
+}
+DWORD XAPI W_GetSysColor(int i)
+{
+    return i >= 21 && i <= 24 ? xcolor(i) : GetSysColor(i);
+}
+HBRUSH XAPI W_GetSysColorBrush(int i)
+{
+    static HBRUSH br[4];
+    static COLORREF was[4];
+    COLORREF c;
+    if (i < 21 || i > 24) return GetSysColorBrush(i);
+    c = xcolor(i);
+    if (!br[i - 21] || was[i - 21] != c) { br[i - 21] = CreateSolidBrush(c); was[i - 21] = c; }
+    return br[i - 21];
+}
+
 /* Sunken edges of child windows: WS_EX_STATICEDGE (one pixel: the taskbar's
    clock area) and WS_EX_CLIENTEDGE (two: Windows 95 programs' lists and
    fields). Windows 3.1 has neither; a subclass takes them from the client

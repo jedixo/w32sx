@@ -191,6 +191,9 @@ Taskbars       (what NewShell's Explorer needs as the shell, ports\newshell)
                buttons (BM_SETIMAGE, BM_GETIMAGE: a subclass draws the bitmap
                or icon, and sends BM_SETSTATE on clicks) and on statics
                (STM_SETIMAGE, STM_GETIMAGE: the taskbar's Properties preview);
+               system colours 21-24 (GetSysColor, GetSysColorBrush: 3D dark
+               shadow and light, tooltip text and background; WIN.INI [colors]
+               ButtonDkShadow, ButtonLight, InfoText, InfoWindow);
                sunken edges of child windows (WS_EX_STATICEDGE, WS_EX_CLIENTEDGE:
                a subclass's WM_NCCALCSIZE and WM_NCPAINT);
                ExitWindowsEx(EWX_REBOOT) restarts the computer (Win32s's ends
