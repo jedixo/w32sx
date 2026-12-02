@@ -203,11 +203,72 @@ LONG XAPI W_GetWindowLongA(HWND h, int i)
    each one, so that its messages go to that thread (H_WinOwn, thread.c).
    CreateWindowExW (W32SXU) comes here too. */
 VOID XAPI H_WinOwn(HWND h);
+
+/* Sunken edges of child windows: WS_EX_STATICEDGE (one pixel: the taskbar's
+   clock area) and WS_EX_CLIENTEDGE (two: Windows 95 programs' lists and
+   fields). Windows 3.1 has neither; a subclass takes them from the client
+   area (WM_NCCALCSIZE) and draws them (WM_NCPAINT). */
+#ifndef WS_EX_CLIENTEDGE
+#define WS_EX_CLIENTEDGE 0x00000200L
+#define WS_EX_STATICEDGE 0x00020000L
+#endif
+static LRESULT CALLBACK edge_proc(HWND h, UINT m, WPARAM w, LPARAM l)
+{
+    WNDPROC old = (WNDPROC)GetPropA(h, "W32SXEdgeP");
+    int e = (int)(DWORD)GetPropA(h, "W32SXEdge");
+    LRESULT r;
+    if (!old) return DefWindowProcA(h, m, w, l);
+    if (m == WM_NCDESTROY) {
+        RemovePropA(h, "W32SXEdgeP"); RemovePropA(h, "W32SXEdge");
+        SetWindowLongA(h, GWL_WNDPROC, (LONG)old);
+        return CallWindowProcA(old, h, m, w, l);
+    }
+    r = CallWindowProcA(old, h, m, w, l);
+    if (m == WM_NCCALCSIZE && l) {
+        RECT *c = (RECT *)l;
+        if (c->right - c->left > 2 * e && c->bottom - c->top > 2 * e) InflateRect(c, -e, -e);
+    } else if (m == WM_NCPAINT) {
+        HDC dc = GetWindowDC(h);
+        RECT wr;
+        int b = (GetWindowLongA(h, GWL_STYLE) & WS_BORDER) ? 1 : 0, i;
+        static const int dark[2] = { COLOR_BTNSHADOW, COLOR_WINDOWFRAME }, light[2] = { COLOR_BTNHIGHLIGHT, COLOR_BTNFACE };
+        if (dc) {
+            GetWindowRect(h, &wr);
+            OffsetRect(&wr, -wr.left, -wr.top);
+            InflateRect(&wr, -b, -b);
+            for (i = 0; i < e; i++) {
+                HBRUSH d = CreateSolidBrush(GetSysColor(dark[i])), lt = CreateSolidBrush(GetSysColor(light[i]));
+                HGDIOBJ o = SelectObject(dc, d);
+                PatBlt(dc, wr.left, wr.top, wr.right - wr.left - 1, 1, PATCOPY);
+                PatBlt(dc, wr.left, wr.top, 1, wr.bottom - wr.top - 1, PATCOPY);
+                SelectObject(dc, lt);
+                PatBlt(dc, wr.left, wr.bottom - 1, wr.right - wr.left, 1, PATCOPY);
+                PatBlt(dc, wr.right - 1, wr.top, 1, wr.bottom - wr.top, PATCOPY);
+                SelectObject(dc, o);
+                DeleteObject(d); DeleteObject(lt);
+                InflateRect(&wr, -1, -1);
+            }
+            ReleaseDC(h, dc);
+        }
+    }
+    return r;
+}
+static void edge_set(HWND h, DWORD ex, DWORD style)
+{
+    int e = (ex & WS_EX_CLIENTEDGE) ? 2 : (ex & WS_EX_STATICEDGE) ? 1 : 0;
+    if (!e || !(style & WS_CHILD) || GetPropA(h, "W32SXEdgeP")) return;
+    SetPropA(h, "W32SXEdge", (HANDLE)(DWORD)e);
+    SetPropA(h, "W32SXEdgeP", (HANDLE)GetWindowLongA(h, GWL_WNDPROC));
+    SetWindowLongA(h, GWL_WNDPROC, (LONG)edge_proc);
+    SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+}
+
 HWND XAPI W_CreateWindowExA(DWORD ex, LPCSTR cls, LPCSTR name, DWORD style, int x, int y, int cx, int cy,
                             HWND parent, HMENU menu, HINSTANCE hi, LPVOID p)
 {
     HWND r = CreateWindowExA(ex, cls, name, style, x, y, cx, cy, parent, menu, hi, p);
     if (r && isthr()) H_WinOwn(r);
+    if (r && (ex & (WS_EX_CLIENTEDGE | WS_EX_STATICEDGE))) edge_set(r, ex, style);
     return r;
 }
 
