@@ -268,6 +268,13 @@ static BOOL tpeek(TH *t, MSG *m, HWND h, UINT a, UINT b, UINT fl)
 static BOOL tpeek1(TH *t, MSG *m, HWND h, UINT a, UINT b, UINT fl)
 {
     if (t == t->p->main) return O_PeekMessageA(m, h, a, b, fl);
+    /* the first message the filter takes, then that one by its own number: a
+       range from WM_QUIT + 1 up to the top took no keyboard or mouse messages
+       (Win32s), so a dialog on a second thread (the taskbar's Properties) drew
+       itself but never got its input */
+    if (((!a && !b) || (a <= WM_QUIT && b >= WM_QUIT)) && O_PeekMessageA(m, h, a, b, (fl & ~PM_REMOVE) | PM_NOYIELD_)) {
+        if (m->message != WM_QUIT) return !(fl & PM_REMOVE) || O_PeekMessageA(m, h, m->message, m->message, fl);
+    }
     if (!a && !b) b = 0xFFFFFFFFu;
     if (a <= WM_QUIT && b >= WM_QUIT) {
         if (a < WM_QUIT && O_PeekMessageA(m, h, a, WM_QUIT - 1, fl)) return TRUE;
@@ -314,6 +321,38 @@ go:
 static void reap(PR *p);
 static VOID CALLBACK tproc(HWND h, UINT m, UINT id, DWORD tm);
 
+/* debugging: while C:\THREADS.LOG exists, the threads' states, every 2 s
+   while all wait (thread, state, why, objects, window filter, queue) */
+static DWORD tdump_at;
+static void tdump(PR *p)
+{
+    char s[200];
+    DWORD n, now = GetTickCount();
+    HANDLE f;
+    TH *u = p->main;
+    MSG m;
+    if (now - tdump_at < 2000) return;
+    tdump_at = now;
+    f = CreateFileA("C:\\THREADS.LOG", GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    SetFilePointer(f, 0, NULL, FILE_END);
+    n = O_PeekMessageA(&m, NULL, 0, 0, PM_NOREMOVE | PM_NOYIELD_);
+    {
+        TH *o = n && m.hwnd ? wowner(p, m.hwnd) : NULL;
+        n = wsprintfA(s, "%lu pid %08lX head %s %04X msg %04X owner %08lX\r\n", now, p->pid, n ? "yes" : "no",
+                      n ? (UINT)m.hwnd : 0, n ? m.message : 0, o ? o->tid : 0);
+    }
+    WriteFile(f, s, n, &n, NULL);
+    do {
+        n = wsprintfA(s, "  t %08lX%s st %d wk %d susp %d nested %d n %lu h0 %08lX msgw %d fh %04X %X-%X qn %d\r\n",
+                      u->tid, u == p->cur ? "*" : " ", u->st, u->wk, u->susp, u->nested, u->n, u->n ? (DWORD)u->hs[0] : 0,
+                      u->msgw, (UINT)u->fh, u->fmin, u->fmax, u->qn);
+        WriteFile(f, s, n, &n, NULL);
+        u = u->next;
+    } while (u != p->main);
+    CloseHandle(f);
+}
+
 /* nothing can go on: let the other programs run until something may have
    changed (a message, or the timer, which keeps ticking while threads wait) */
 static void idle(PR *p)
@@ -321,6 +360,7 @@ static void idle(PR *p)
     TH *u = p->main;
     int msgw = 0;
     MSG m;
+    tdump(p);
     if (!p->timer) p->timer = SetTimer(NULL, 0, 55, (TIMERPROC)tproc);
     do {
         if (u->st == T_WAIT && !u->susp && (u->wk == W_MSG || u->msgw)) msgw = 1;
@@ -373,6 +413,23 @@ static void sched(PR *p)
 }
 
 static void yield(PR *p) { p->cur->st = T_RUN; sched(p); }
+
+/* A time slice: threads change only where one waits, or on the 55 ms timer,
+   whose callback runs only where a thread takes messages. A thread that only
+   works never lets the others run: Explorer's Start menu filler (folders,
+   shortcuts, menu items) kept the taskbar's Properties sheet, which runs in a
+   thread of its own, from ever taking its input. The functions such work calls
+   often (FindFirst/NextFileW, InsertMenuW) let the others run every 50 ms. */
+static DWORD slice_at;
+static void tslice(void)
+{
+    DWORD now = GetTickCount();
+    PR *p;
+    if (now - slice_at < 50) return;
+    slice_at = now;
+    p = pr_find();
+    if (p && p->alive > 1) yield(p);
+}
 static void block(PR *p) { p->cur->st = T_WAIT; sched(p); }
 
 static VOID CALLBACK tproc(HWND h, UINT m, UINT id, DWORD tm)

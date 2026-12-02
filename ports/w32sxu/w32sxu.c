@@ -595,6 +595,7 @@ LRESULT UAPI h_atow(WNDPROC wp, HWND h, UINT m, WPARAM w, LPARAM l)
 }
 LRESULT UAPI h_wtoa(WNDPROC ap, HWND h, UINT m, WPARAM w, LPARAM l) { return to_a(f_calla, (void *)ap, h, m, w, l); }
 
+static void tslice(void);                  /* thread.c */
 #include "gdi.c"
 #include "user.c"
 #include "lfn.c"

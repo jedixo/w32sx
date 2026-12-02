@@ -383,7 +383,9 @@ static void slog(const char *tag, LPCSTR v)
 HANDLE UAPI U_FindFirstFileW(LPCWSTR n, LPWIN32_FIND_DATAW w)
 {
     WIN32_FIND_DATAA a;
-    HANDLE r = lfirst(n, &a);
+    HANDLE r;
+    tslice();
+    r = lfirst(n, &a);
     if (r != INVALID_HANDLE_VALUE) fd_a2w(&a, w);
     return r;
 }
@@ -391,6 +393,7 @@ HANDLE UAPI U_FindFirstFileW(LPCWSTR n, LPWIN32_FIND_DATAW w)
 BOOL UAPI U_FindNextFileW(HANDLE h, LPWIN32_FIND_DATAW w)
 {
     WIN32_FIND_DATAA a;
+    tslice();
     if (!lnext(h, &a)) return FALSE;
     fd_a2w(&a, w);
     return TRUE;

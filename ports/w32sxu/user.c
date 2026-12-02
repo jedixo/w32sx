@@ -631,8 +631,11 @@ static BOOL menustr(UINT f) { return !(f & (MF_BITMAP | MF_OWNERDRAW | MF_SEPARA
 
 BOOL UAPI U_InsertMenuW(HMENU m, UINT pos, UINT f, UINT id, LPCWSTR s)
 {
-    LPSTR a = menustr(f) ? wa(s) : (LPSTR)s;
-    BOOL r = InsertMenuA(m, pos, f, id, a);
+    LPSTR a;
+    BOOL r;
+    tslice();
+    a = menustr(f) ? wa(s) : (LPSTR)s;
+    r = InsertMenuA(m, pos, f, id, a);
     if (menustr(f)) ufree(a);
     return r;
 }

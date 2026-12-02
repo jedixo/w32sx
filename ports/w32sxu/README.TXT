@@ -95,6 +95,12 @@ Win32s gives each process one thread: CreateThread, the events, semaphores
 and multiple-object waits are stubs, WaitForSingleObject always answers
 "signalled" and the critical section functions do nothing. THREAD.C gives a
 process as many threads as it starts, run cooperatively:
+A thread other than the first takes the first message its filter allows,
+then that one by number (Win32s's PeekMessage with a range from WM_QUIT + 1
+to the top returns no keyboard or mouse messages: a dialog on a second thread
+never got its input). A thread that only works gives the others time every
+50 ms in FindFirst/NextFileW and InsertMenuW. Debugging: with C:\THREADS.LOG
+present, the threads' states while all wait, every 2 s.
 
 - Each thread has its own 32-bit stack (256 KB or what CreateThread asks
   for). Win32s calls window procedures and other callbacks on the stack of
