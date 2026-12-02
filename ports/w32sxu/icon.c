@@ -108,13 +108,84 @@ HICON UAPI U_CreateIconFromResource(PBYTE bits, DWORD cb, BOOL icon, DWORD ver)
 }
 
 /* the MDI client arranges its children itself */
+/* The desktop's windows (NewShell's taskbar: Cascade, Tile Horizontally,
+   Tile Vertically): Windows 3.1 has no such call. The top-level windows that
+   are shown, not minimized, have no owner and a caption (not the taskbar, the
+   desktop, topmost ones) are arranged in the work area, as NT does; maximized
+   ones are restored first. */
+#define NARR 32
+static HWND arr[NARR];
+static int narr;
+static BOOL CALLBACK arr_one(HWND h, LPARAM l)
+{
+    char c[16];
+    LONG st = GetWindowLongA(h, GWL_STYLE);
+    (void)l;
+    if (narr >= NARR || !IsWindowVisible(h) || IsIconic(h) || GetWindow(h, GW_OWNER)) return TRUE;
+    if ((st & WS_CAPTION) != WS_CAPTION || (GetWindowLongA(h, GWL_EXSTYLE) & WS_EX_TOPMOST)) return TRUE;
+    if (GetClassNameA(h, c, sizeof c) && (!lstrcmpiA(c, "Shell_TrayWnd") || !lstrcmpiA(c, "Progman"))) return TRUE;
+    arr[narr++] = h;
+    return TRUE;
+}
+static BOOL isdesk(HWND p)
+{
+    char c[16];
+    return !p || p == GetDesktopWindow() || !GetClassNameA(p, c, sizeof c) || lstrcmpiA(c, "MDIClient");
+}
+/* 0 tile vertically (side by side), 1 horizontally, 2 cascade; in rc (NULL: the
+   work area), the windows in kids (NULL: those arr_one takes); the count */
+static int arrange(int mode, const RECT *rc, UINT nk, const HWND *kids)
+{
+    RECT w;
+    int i, n, cap = GetSystemMetrics(SM_CYCAPTION) + GetSystemMetrics(SM_CYFRAME);
+    narr = 0;
+    if (kids) { UINT k; for (k = 0; k < nk && narr < NARR; k++) if (IsWindowVisible(kids[k]) && !IsIconic(kids[k])) arr[narr++] = kids[k]; }
+    else EnumWindows(arr_one, 0);
+    n = narr;
+    if (!n) return 0;
+    if (rc) w = *rc;
+    else if (!SystemParametersInfoA(SPI_GETWORKAREA, 0, &w, 0)) SetRect(&w, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+    for (i = 0; i < n; i++) {
+        HWND h = arr[n - 1 - i];                     /* the one at the bottom first */
+        int x, y, cx, cy;
+        if (IsZoomed(h)) ShowWindow(h, SW_RESTORE);
+        if (mode == 2) {
+            cx = (w.right - w.left) * 3 / 4; cy = (w.bottom - w.top) * 3 / 4;
+            x = w.left + (i % 8) * cap; y = w.top + (i % 8) * cap;
+        } else if (mode == 0) {
+            cx = (w.right - w.left) / n; cy = w.bottom - w.top;
+            x = w.left + i * cx; y = w.top;
+        } else {
+            cx = w.right - w.left; cy = (w.bottom - w.top) / n;
+            x = w.left; y = w.top + i * cy;
+        }
+        SetWindowPos(h, NULL, x, y, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    return n;
+}
 BOOL UAPI U_TileChildWindows(HWND parent, UINT how)
 {
+    if (isdesk(parent)) { arrange(how & MDITILE_HORIZONTAL ? 1 : 0, NULL, 0, NULL); return TRUE; }
     SendMessageA(parent, WM_MDITILE, how, 0);
     return TRUE;
 }
 BOOL UAPI U_CascadeChildWindows(HWND parent, UINT how)
 {
+    if (isdesk(parent)) { arrange(2, NULL, 0, NULL); return TRUE; }
     SendMessageA(parent, WM_MDICASCADE, how, 0);
     return TRUE;
+}
+/* NT 4.0's (NewShell's Explorer imports these): the same, with a rectangle
+   and a list of windows (NULL: all) */
+WORD UAPI U_TileWindows(HWND parent, UINT how, CONST RECT *rc, UINT n, CONST HWND *kids)
+{
+    if (isdesk(parent)) return (WORD)arrange(how & MDITILE_HORIZONTAL ? 1 : 0, rc, n, kids);
+    SendMessageA(parent, WM_MDITILE, how, 0);
+    return 1;
+}
+WORD UAPI U_CascadeWindows(HWND parent, UINT how, CONST RECT *rc, UINT n, CONST HWND *kids)
+{
+    if (isdesk(parent)) return (WORD)arrange(2, rc, n, kids);
+    SendMessageA(parent, WM_MDICASCADE, how, 0);
+    return 1;
 }

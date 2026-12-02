@@ -177,6 +177,11 @@ checks).
 The access tokens (OpenProcessToken, OpenThreadToken, LookupPrivilegeValue,
 AdjustTokenPrivileges) answer as for an administrator: a shell asks for the
 shutdown privilege before it ends Windows.
+TileWindows and CascadeWindows (NT 4.0) and TileChildWindows and
+CascadeChildWindows (NT 3.51) arrange an MDI client's windows through it, and
+the desktop's - Windows 3.1 has no call for that - here: the shown, not
+minimized, unowned top-level windows with a caption, in the work area
+(NewShell's taskbar: Cascade, Tile Horizontally, Tile Vertically).
 IsDialogMessageW passes only keyboard messages to Windows 3.1's
 IsDialogMessage (the program dispatches the rest itself, to the same effect):
 given a mouse message in a property sheet, a dialog with dialogs in it,
