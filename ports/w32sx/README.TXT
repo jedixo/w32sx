@@ -190,7 +190,10 @@ Taskbars       (what NewShell's Explorer needs as the shell, ports\newshell)
                SPI_GETWORKAREA (the screen less Shell_TrayWnd); pictures on
                buttons (BM_SETIMAGE, BM_GETIMAGE: a subclass draws the bitmap
                or icon, and sends BM_SETSTATE on clicks) and on statics
-               (STM_SETIMAGE, STM_GETIMAGE: the taskbar's Properties preview); TrackPopupMenu(Ex)
+               (STM_SETIMAGE, STM_GETIMAGE: the taskbar's Properties preview);
+               ExitWindowsEx(EWX_REBOOT) restarts the computer (Win32s's ends
+               Windows for any flags): ExitWindows(EW_REBOOTSYSTEM) through
+               W32SXU and W32SX16.DLL (function 9); TrackPopupMenu(Ex)
                with TPM_BOTTOMALIGN, TPM_VCENTERALIGN and TPMPARAMS' rcExclude
                with TPM_VERTICAL (the menu's height from WM_MEASUREITEM of its
                owner-drawn items; a popup item's GetMenuState has its item

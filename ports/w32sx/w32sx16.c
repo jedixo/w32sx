@@ -138,6 +138,9 @@ DWORD FAR PASCAL __loadds __export UTProc(BLOCK FAR *b, DWORD fn)
         return 1;
     }
     if (fn == 6) { b->ax = (WORD)is16((HWND)b->ax); return 1; }
+    /* 9: ExitWindows(AX): EW_REBOOTSYSTEM 43h, EW_RESTARTWINDOWS 42h (Win32s's
+       ExitWindowsEx only ends Windows); returns only if a program said no */
+    if (fn == 9) { b->ax = (WORD)ExitWindows((DWORD)b->ax, 0); return 1; }
     if (fn == 7 || fn == 8) {
         /* the network driver's Share As / Stop Sharing dialogs (WFWNET.DRV
            141 WNetShareAsDialog, 142 WNetStopShareDialog: window, type

@@ -607,6 +607,13 @@ static void x16_freeproc(void)          /* DllMain, process detach */
     if (unreg) ((VOID (WINAPI *)(HANDLE))unreg)(GetModuleHandleA("W32SXU"));
     x16ut = NULL; utowner = 0;
 }
+/* W32SX's ExitWindowsEx with EWX_REBOOT: Windows 3.1's ExitWindows(code) through
+   W32SX16 (Win32s's ExitWindowsEx goes back to MS-DOS whatever it is asked) */
+BOOL UAPI H_ExitWin(DWORD code)
+{
+    x16b.ax = (WORD)code;
+    return x16(9);
+}
 static DWORD media_serial(int drive)
 {
     UTBLK *b = &x16b;

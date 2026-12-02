@@ -1301,6 +1301,18 @@ static BOOL isstatic(HWND h)
     char c[8];
     return GetClassNameA(h, c, sizeof c) == 6 && !lstrcmpiA(c, "Static");
 }
+/* ExitWindowsEx: Win32s's ends Windows for any flags; the Shut Down dialog's
+   "Restart the computer" (EWX_REBOOT) restarts it, by Windows 3.1's ExitWindows
+   (EW_REBOOTSYSTEM) through W32SXU and W32SX16 */
+BOOL XAPI H_ExitWin(DWORD code);
+BOOL XAPI W_ExitWindowsEx(UINT fl, DWORD r)
+{
+    if (fl & EWX_REBOOT) {
+        H_ExitWin(0x43);
+        return FALSE;                           /* a program said no */
+    }
+    return ExitWindowsEx(fl, r);
+}
 LRESULT XAPI W_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {
     if ((m == BM_SETIMAGE || m == BM_GETIMAGE) && isbutton(h)) return button_image(h, m, w, l);
