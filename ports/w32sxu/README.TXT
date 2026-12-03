@@ -172,7 +172,7 @@ ANSI functions send them here. HKEY_CLASSES_ROOT stays in REG.DAT; the named
 values it cannot hold (EditFlags, NeverShowExt, ThreadingModel ...) are in
 WINDOWS\WIN32CR.INI, sections [HKCR\key]: W32SX's wrappers note which key a
 REG.DAT handle is, and a deleted key's values go with it. Security is accepted
-and ignored; change notification is never signalled. Test: TEST\RT.C (51
+and ignored; registry change notification is never signalled. Test: TEST\RT.C (51
 checks).
 The access tokens (OpenProcessToken, OpenThreadToken, LookupPrivilegeValue,
 AdjustTokenPrivileges) answer as for an administrator: a shell asks for the
@@ -256,3 +256,19 @@ table (utab.asm) and ulist.txt, links the DLL and checks that it imports no
 function Win32s stubs; the W32SX build makes the thunks from ulist.txt.
 Test programs: UT.C (UT.SH builds it), results in C:\UT.TXT; TT.C (threads,
 the same way), results in C:\TT.TXT.
+
+Directory change notification (FindFirstChangeNotification, thread.c): Win32s
+has none and MS-DOS tells nobody, so the handle keeps a signature of the
+directory (names, sizes, times, attributes), taken again at most every 2 s
+while a thread waits for it; when it differs the handle is signalled until
+FindNextChangeNotification, as on NT. NewShell's Explorer refreshes a window
+when another program changes its folder. Only the directory itself counts.
+
+Drag and drop (dragdrop.c): DoDragDrop, RegisterDragDrop and RevokeDragDrop
+for one process, which W32SX's GetProcAddress gives a program that asks OLE32
+for them (Win32s's go through 16-bit OLE 2 and moved nothing in Explorer). A
+hidden window of the dragging thread has the mouse; the window under the
+pointer, or its nearest parent with a drop target of this process, gets
+DragEnter / DragOver / DragLeave / Drop; the drop source's QueryContinueDrag
+and GiveFeedback decide when to drop and which pointer to show (Windows 95's
+move, copy, link and no-entry pointers, drawn here: Windows 3.1 has none).

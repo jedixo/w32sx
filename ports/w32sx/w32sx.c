@@ -409,6 +409,24 @@ LRESULT XAPI W_DefWindowProcA(HWND h, UINT m, WPARAM w, LPARAM l)
     case WM_CONTEXTMENU:
         if (GetWindowLongA(h, GWL_STYLE) & WS_CHILD) return SendMessageA(GetParent(h), m, w, l);
         return 0;
+    /* A window's own icons (Windows 95 / NT 4.0; Explorer's windows have no class
+       icon): Windows 3.1's DefWindowProc has no WM_SETICON. They are kept in
+       window properties (GRADCAP's title bar icon reads them too). */
+    case 0x0080: {                                        /* WM_SETICON: ICON_BIG (1), ICON_SMALL (0) */
+        LPCSTR p = w ? "W32SXIcB" : "W32SXIcS";
+        HANDLE o = GetPropA(h, p);
+        if (l) SetPropA(h, p, (HANDLE)l); else RemovePropA(h, p);
+        if (IsWindowVisible(h))
+            SetWindowPos(h, NULL, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_DRAWFRAME);
+        return (LRESULT)o;
+    }
+    case 0x007F: {                                        /* WM_GETICON */
+        HANDLE i = GetPropA(h, w ? "W32SXIcB" : "W32SXIcS");
+        return (LRESULT)(i ? i : GetPropA(h, w ? "W32SXIcS" : "W32SXIcB"));
+    }
+    case WM_NCDESTROY:
+        RemovePropA(h, "W32SXIcB"); RemovePropA(h, "W32SXIcS");
+        break;
     }
     return DefWindowProcA(h, m, w, l);
 }
@@ -494,6 +512,28 @@ HMODULE XAPI W_LoadLibraryA(LPCSTR n)
     HMODULE r = LoadLibraryA(n);
     SetErrorMode(em);
     return r;
+}
+
+/* GetProcAddress: OLE32's DoDragDrop, RegisterDragDrop and RevokeDragDrop
+   are W32SXU's (dragdrop.c: Win32s's, through 16-bit OLE 2, moved nothing
+   in NewShell's Explorer, which loads OLE32 and asks for them) */
+HRESULT XAPI H_DoDragDrop(LPVOID pdo, LPVOID ds, DWORD ok, LPDWORD eff);
+HRESULT XAPI H_RegisterDragDrop(HWND h, LPVOID t);
+HRESULT XAPI H_RevokeDragDrop(HWND h);
+FARPROC XAPI W_GetProcAddress(HMODULE m, LPCSTR n)
+{
+    if (m && HIWORD((DWORD)n) && (n[0] == 'D' || n[0] == 'R')) {
+        FARPROC f = !lstrcmpA(n, "DoDragDrop") ? (FARPROC)H_DoDragDrop :
+                    !lstrcmpA(n, "RegisterDragDrop") ? (FARPROC)H_RegisterDragDrop :
+                    !lstrcmpA(n, "RevokeDragDrop") ? (FARPROC)H_RevokeDragDrop : NULL;
+        if (f) {
+            char p[MAX_PATH];
+            int k = (int)GetModuleFileNameA(m, p, sizeof p);
+            if (k >= 9 && !lstrcmpiA(p + k - 9, "OLE32.DLL") && (k == 9 || p[k - 10] == '\\' || p[k - 10] == ':'))
+                return f;
+        }
+    }
+    return GetProcAddress(m, n);
 }
 
 #ifdef W32SX_GLOG
@@ -1420,6 +1460,69 @@ BOOL XAPI W_ExitWindowsEx(UINT fl, DWORD r)
         return FALSE;                           /* a program said no */
     }
     return ExitWindowsEx(fl, r);
+}
+
+/* Hot keys (RegisterHotKey: NewShell's taskbar takes Win+R, Win+E, Win+M ...
+   with it). Windows 3.1 has none: each is kept as two properties of the
+   desktop window, "NsHK<modifiers>_<key>" (the window) and "NsHI..." (its id
+   + 1); NSHOOK.DLL's keyboard hook (NewShell) sees the keys, the Windows keys
+   among them, and posts WM_HOTKEY to the window. A key held by a window that
+   is gone can be taken again. */
+#define NHK 32
+static struct { HWND h; int id; UINT mods, vk; } hks[NHK];
+static void hkname(char *n, char kind, UINT mods, UINT vk)     /* "NsH" kind, hex modifiers, "_", hex key */
+{
+    static const char hx[] = "0123456789ABCDEF";
+    int k = 0;
+    n[k++] = 'N'; n[k++] = 's'; n[k++] = 'H'; n[k++] = kind;
+    n[k++] = hx[mods & 0x0F];
+    n[k++] = '_';
+    vk &= 0xFF;
+    if (vk >= 0x10) n[k++] = hx[vk >> 4];
+    n[k++] = hx[vk & 0x0F];
+    n[k] = 0;
+}
+BOOL XAPI X_RegisterHotKey(HWND h, int id, UINT mods, UINT vk)
+{
+    char n[24];
+    HWND d = GetDesktopWindow(), o;
+    int i, f = -1;
+    hkname(n, 'K', mods, vk);
+    o = (HWND)GetPropA(d, n);
+    if (o && o != h && IsWindow(o)) { SetLastError(1409); return FALSE; }     /* ERROR_HOTKEY_ALREADY_REGISTERED */
+    for (i = 0; i < NHK; i++) {
+        if (hks[i].h == h && hks[i].id == id) { f = i; break; }
+        if (f < 0 && (!hks[i].h || !IsWindow(hks[i].h))) f = i;
+    }
+    if (f < 0) { SetLastError(ERROR_NOT_ENOUGH_MEMORY); return FALSE; }
+    if (hks[f].h == h && hks[f].id == id && (hks[f].mods != mods || hks[f].vk != vk)) {
+        char m[24];
+        hkname(m, 'K', hks[f].mods, hks[f].vk); RemovePropA(d, m);
+        hkname(m, 'I', hks[f].mods, hks[f].vk); RemovePropA(d, m);
+    }
+    hks[f].h = h; hks[f].id = id; hks[f].mods = mods; hks[f].vk = vk;
+    SetPropA(d, n, (HANDLE)h);
+    hkname(n, 'I', mods, vk);
+    SetPropA(d, n, (HANDLE)(id + 1));
+    return TRUE;
+}
+BOOL XAPI X_UnregisterHotKey(HWND h, int id)
+{
+    char n[24];
+    HWND d = GetDesktopWindow();
+    int i;
+    for (i = 0; i < NHK; i++)
+        if (hks[i].h == h && hks[i].id == id) {
+            hkname(n, 'K', hks[i].mods, hks[i].vk);
+            if ((HWND)GetPropA(d, n) == h) {
+                RemovePropA(d, n);
+                hkname(n, 'I', hks[i].mods, hks[i].vk);
+                RemovePropA(d, n);
+            }
+            hks[i].h = NULL;
+            return TRUE;
+        }
+    return FALSE;
 }
 LRESULT XAPI W_SendMessageA(HWND h, UINT m, WPARAM w, LPARAM l)
 {

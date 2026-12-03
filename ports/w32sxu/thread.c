@@ -46,7 +46,7 @@ static BOOL (WINAPI *O_GetExitCodeThread)(HANDLE, LPDWORD) = (BOOL (WINAPI *)(HA
 #define THUNKSEH 0xB00235E0u        /* handler of the frame every Win32s thunk sets */
 #define PM_NOYIELD_ 0x0002
 
-enum { O_FREE, O_THREAD, O_EVENT, O_SEM, O_MUTEX };
+enum { O_FREE, O_THREAD, O_EVENT, O_SEM, O_MUTEX, O_CHANGE };
 typedef struct TH TH;
 typedef struct {
     BYTE type, manual;
@@ -181,10 +181,12 @@ static void tload(TH *t)
     memcpy(b + 15, t->tls, sizeof t->tls);
 }
 
+static int chgpoll(OBJ *o);
 static int sig(OBJ *o, TH *t)
 {
     switch (o->type) {
     case O_EVENT: return o->cnt != 0;
+    case O_CHANGE: return chgpoll(o);
     case O_SEM: return o->cnt > 0;
     case O_MUTEX: return o->cnt == 0 || (DWORD)o->max == t->tid;
     case O_THREAD: return o->cnt != 0;
@@ -836,18 +838,80 @@ HANDLE UAPI U_CreateEventW(LPSECURITY_ATTRIBUTES sa, BOOL manual, BOOL init, LPC
     SetLastError(e);
     return h;
 }
-/* Directory change notification: Win32s has none. The handle is an event
-   that is never set, so a program's watcher thread (NT 4.0 File Manager's)
-   waits quietly instead of spinning on a failing wait; windows are not
-   refreshed by themselves. A directory that does not exist fails as on NT. */
+/* Directory change notification: Win32s has none, and DOS tells nobody. The
+   directory is looked at instead: a signature of its entries (names, sizes,
+   times, attributes), taken again at most every 2 s while a thread waits for
+   the handle; when it differs the handle is signalled, and stays so until
+   FindNextChangeNotification (as on NT). NewShell's Explorer refreshes a
+   folder window or the desktop when a program (the Create Shortcut wizard,
+   File Manager, MS-DOS) changes it. Only the directory itself is looked at,
+   not its subdirectories. A directory that does not exist fails as on NT. */
+#define NCHG 32
+#define CHGPOLL 2000
+static struct { OBJ *o; DWORD sig, at; char path[MAX_PATH]; } chg[NCHG];
+static DWORD dirsig(LPCSTR path)
+{
+    char pat[MAX_PATH + 8];
+    WIN32_FIND_DATAA fd;
+    HANDLE f;
+    DWORD s = 5381, n = 0;
+    int k = lstrlenA(path);
+    const char *c;
+    if (k <= 0 || k > MAX_PATH - 5) return 0;
+    lstrcpyA(pat, path);
+    if (pat[k - 1] != '\\') pat[k++] = '\\';
+    lstrcpyA(pat + k, "*.*");
+    f = FindFirstFileA(pat, &fd);
+    if (f == INVALID_HANDLE_VALUE) return 1;
+    do {
+        for (c = fd.cFileName; *c; c++) s = s * 33 + (BYTE)*c;
+        s = s * 33 ^ fd.nFileSizeLow;
+        s = s * 33 ^ fd.ftLastWriteTime.dwLowDateTime;
+        s = s * 33 ^ fd.ftLastWriteTime.dwHighDateTime;
+        s = s * 33 ^ fd.dwFileAttributes;
+        n++;
+    } while (FindNextFileA(f, &fd));
+    FindClose(f);
+    return s + n;
+}
+static int chgslot(OBJ *o)
+{
+    DWORD i = (DWORD)o->max;
+    return i < NCHG && chg[i].o == o ? (int)i : -1;
+}
+static int chgpoll(OBJ *o)
+{
+    int i = chgslot(o);
+    DWORD now, s;
+    if (o->cnt || i < 0) return o->cnt != 0;
+    now = GetTickCount();
+    if (now - chg[i].at < CHGPOLL) return 0;
+    s = dirsig(chg[i].path);
+    chg[i].at = GetTickCount();
+    if (s != chg[i].sig) { chg[i].sig = s; o->cnt = 1; }
+    return o->cnt != 0;
+}
 static HANDLE changeobj(LPCSTR path)
 {
     DWORD a = path ? GetFileAttributesA(path) : (DWORD)-1;
+    OBJ *o;
+    int i;
     if (a == (DWORD)-1 || !(a & FILE_ATTRIBUTE_DIRECTORY)) {
         SetLastError(ERROR_PATH_NOT_FOUND);
         return INVALID_HANDLE_VALUE;
     }
-    return U_CreateEventA(NULL, TRUE, FALSE, NULL);
+    for (i = 0; i < NCHG; i++)                      /* a free slot: none, or its object gone or reused */
+        if (!chg[i].o || chg[i].o->type != O_CHANGE || (DWORD)chg[i].o->max != (DWORD)i) break;
+    if (i == NCHG) return U_CreateEventA(NULL, TRUE, FALSE, NULL);     /* as before: never signalled */
+    if ((o = newobj(O_CHANGE, NULL, NULL)) == NULL) return INVALID_HANDLE_VALUE;
+    o->manual = 1;
+    o->max = i;
+    chg[i].o = o;
+    lstrcpynA(chg[i].path, path, MAX_PATH);
+    chg[i].sig = dirsig(path);
+    chg[i].at = GetTickCount();
+    SetLastError(0);
+    return HOF(o);
 }
 HANDLE UAPI U_FindFirstChangeNotificationA(LPCSTR path, BOOL sub, DWORD filter)
 {
@@ -864,7 +928,12 @@ HANDLE UAPI U_FindFirstChangeNotificationW(LPCWSTR path, BOOL sub, DWORD filter)
     SetLastError(e);
     return h;
 }
-BOOL UAPI U_FindNextChangeNotification(HANDLE h) { (void)h; return TRUE; }
+BOOL UAPI U_FindNextChangeNotification(HANDLE h)
+{
+    OBJ *o = obj(h);
+    if (o && o->type == O_CHANGE) o->cnt = 0;       /* waits for the next change */
+    return TRUE;
+}
 BOOL UAPI U_FindCloseChangeNotification(HANDLE h) { return H_Close(h); }
 
 HANDLE UAPI U_OpenEventA(DWORD acc, BOOL inh, LPCSTR name) { (void)acc; (void)inh; return openobj(O_EVENT, name); }

@@ -235,3 +235,21 @@ or, for W32SX, W32SXU and W32SXCD together: python UNICODE\BUILDW32.PY
 
 W32SXT.EXE (W32SXT.C, W32SXT.SH) exercises the functions and logs the results
 to C:\W32SXT.TXT; it ends with a popup menu answered from the keyboard.
+
+Window icons (DefWindowProcA): WM_SETICON keeps a Win32 program's big and
+small icon in window properties (W32SXIcB, W32SXIcS) and WM_GETICON answers
+them; Windows 3.1's DefWindowProc knows neither message. NewShell's taskbar
+and GRADCAP's title bar icon use them.
+
+Hot keys: RegisterHotKey / UnregisterHotKey keep each key as two properties of
+the desktop window, NsHK<modifiers>_<key> (the window) and NsHI<modifiers>_<key>
+(its id + 1); NewShell's NSHOOK.DLL watches the keyboard and posts WM_HOTKEY.
+A key whose window is gone can be registered again.
+
+GetProcAddress: asked for OLE32's DoDragDrop, RegisterDragDrop or
+RevokeDragDrop, it gives W32SXU's (see its README).
+
+GetDIBits (dibsect.c): Win32s's gives the bits of a device bitmap but leaves
+the colour table it used empty for 1 and 4 bits per pixel; W32SX fills in
+Windows 3.1's (black and white; the 16 VGA colours). NewShell's icon cache
+(ImageList_Write) had saved every icon black.

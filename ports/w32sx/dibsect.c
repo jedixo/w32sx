@@ -533,16 +533,46 @@ int XAPI W_GetObjectA(HGDIOBJ h, int cb, LPVOID pv)
     return sizeof(DIBSECTION);
 }
 
+/* Win32s's GetDIBits of a device bitmap gives the bits but leaves the colour
+   table it used empty (zeros) for 1 and 4 bits per pixel: an image saved so
+   (NewShell's icon cache: ImageList_Write) came back all black. Windows 3.1
+   makes those with black and white, and the 16 standard VGA colours. */
+static void dib_stdcolours(LPBITMAPINFO bi, UINT use)
+{
+    static const BYTE vga[16][3] = {
+        { 0, 0, 0 }, { 0x80, 0, 0 }, { 0, 0x80, 0 }, { 0x80, 0x80, 0 }, { 0, 0, 0x80 }, { 0x80, 0, 0x80 }, { 0, 0x80, 0x80 },
+        { 0xC0, 0xC0, 0xC0 }, { 0x80, 0x80, 0x80 }, { 0xFF, 0, 0 }, { 0, 0xFF, 0 }, { 0xFF, 0xFF, 0 }, { 0, 0, 0xFF },
+        { 0xFF, 0, 0xFF }, { 0, 0xFF, 0xFF }, { 0xFF, 0xFF, 0xFF }
+    };
+    int i, k, nc;
+    BYTE *c;
+    if (!bi || use != DIB_RGB_COLORS || bi->bmiHeader.biSize < sizeof(BITMAPINFOHEADER)) return;
+    k = bi->bmiHeader.biBitCount;
+    if (k != 1 && k != 4) return;
+    nc = 1 << k;
+    c = (BYTE *)bi->bmiColors;
+    for (i = 0; i < nc * 4; i++) if (c[i]) return;     /* Windows gave one */
+    for (i = 0; i < nc; i++) {
+        const BYTE *v = k == 1 ? (i ? vga[15] : vga[0]) : vga[i];
+        c[4 * i] = v[2]; c[4 * i + 1] = v[1]; c[4 * i + 2] = v[0]; c[4 * i + 3] = 0;
+    }
+}
+
 int XAPI W_GetDIBits(HDC dc, HBITMAP hb, UINT start, UINT n, LPVOID bits, LPBITMAPINFO bi, UINT use)
 {
     struct dibs *e = dib_hbm(hb);
     HBITMAP t;
     int r;
-    if (!e) return GetDIBits(dc, hb, start, n, bits, bi, use);
+    if (!e) {
+        r = GetDIBits(dc, hb, start, n, bits, bi, use);
+        if (r) dib_stdcolours(bi, use);
+        return r;
+    }
     dib_sync(e);
     t = dib_out(e);
     r = GetDIBits(dc, hb, start, n, bits, bi, use);
     dib_in(e, t);
+    if (r) dib_stdcolours(bi, use);                 /* GDI's copy is a device bitmap: the same */
     return r;
 }
 

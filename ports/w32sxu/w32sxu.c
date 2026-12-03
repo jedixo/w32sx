@@ -606,6 +606,7 @@ static void tslice(void);                  /* thread.c */
 #include "reg.c"
 #include "icon.c"
 #include "net.c"
+#include "dragdrop.c"
 
 /* ------------------------------------------------------------------ loading */
 

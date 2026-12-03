@@ -199,6 +199,7 @@ extrn _H_ConStd@4:near
 extrn _H_ConWrite@16:near
 extrn _H_CreateThread@24:near
 extrn _H_DlgEx@24:near
+extrn _H_DoDragDrop@16:near
 extrn _H_ExitCode@8:near
 extrn _H_ExitThread@4:near
 extrn _H_ExitWin@4:near
@@ -223,6 +224,8 @@ extrn _H_RegQueryValueA@16:near
 extrn _H_RegQueryValueExA@20:near
 extrn _H_RegSetValueA@20:near
 extrn _H_RegSetValueExA@20:near
+extrn _H_RegisterDragDrop@8:near
+extrn _H_RevokeDragDrop@4:near
 extrn _H_Sleep@4:near
 extrn _H_Wait@8:near
 extrn _H_WaitMsg@0:near
@@ -595,6 +598,7 @@ dd _H_ConStd@4
 dd _H_ConWrite@16
 dd _H_CreateThread@24
 dd _H_DlgEx@24
+dd _H_DoDragDrop@16
 dd _H_ExitCode@8
 dd _H_ExitThread@4
 dd _H_ExitWin@4
@@ -619,6 +623,8 @@ dd _H_RegQueryValueA@16
 dd _H_RegQueryValueExA@20
 dd _H_RegSetValueA@20
 dd _H_RegSetValueExA@20
+dd _H_RegisterDragDrop@8
+dd _H_RevokeDragDrop@4
 dd _H_Sleep@4
 dd _H_Wait@8
 dd _H_WaitMsg@0
@@ -1191,6 +1197,9 @@ dd ulog391
 dd ulog392
 dd ulog393
 dd ulog394
+dd ulog395
+dd ulog396
+dd ulog397
 UNames label dword
 dd uname0
 dd uname1
@@ -1587,6 +1596,9 @@ dd uname391
 dd uname392
 dd uname393
 dd uname394
+dd uname395
+dd uname396
+dd uname397
 uname0 db 'AddAtomW', 0
 uname1 db 'AddFontResourceW', 0
 uname2 db 'AdjustTokenPrivileges', 0
@@ -1782,206 +1794,209 @@ uname191 db 'H_ConStd', 0
 uname192 db 'H_ConWrite', 0
 uname193 db 'H_CreateThread', 0
 uname194 db 'H_DlgEx', 0
-uname195 db 'H_ExitCode', 0
-uname196 db 'H_ExitThread', 0
-uname197 db 'H_ExitWin', 0
-uname198 db 'H_GetMsg', 0
-uname199 db 'H_LongDone', 0
-uname200 db 'H_LongPath', 0
-uname201 db 'H_MenuData', 0
-uname202 db 'H_MenuEx', 0
-uname203 db 'H_PeekMsg', 0
-uname204 db 'H_PostQuit', 0
-uname205 db 'H_PostTM', 0
-uname206 db 'H_RButton', 0
-uname207 db 'H_RegCloseKey', 0
-uname208 db 'H_RegCreateKeyA', 0
-uname209 db 'H_RegCreateKeyExA', 0
-uname210 db 'H_RegDeleteKeyA', 0
-uname211 db 'H_RegDrop', 0
-uname212 db 'H_RegEnumKeyA', 0
-uname213 db 'H_RegNote', 0
-uname214 db 'H_RegOpenKeyA', 0
-uname215 db 'H_RegQueryValueA', 0
-uname216 db 'H_RegQueryValueExA', 0
-uname217 db 'H_RegSetValueA', 0
-uname218 db 'H_RegSetValueExA', 0
-uname219 db 'H_Sleep', 0
-uname220 db 'H_Wait', 0
-uname221 db 'H_WaitMsg', 0
-uname222 db 'H_WinOwn', 0
-uname223 db 'InsertMenuItemW', 0
-uname224 db 'InsertMenuW', 0
-uname225 db 'InternalGetWindowText', 0
-uname226 db 'IsCharLowerW', 0
-uname227 db 'IsCharUpperW', 0
-uname228 db 'IsDebuggerPresent', 0
-uname229 db 'IsDialogMessageW', 0
-uname230 db 'IsTextUnicode', 0
-uname231 db 'LCMapStringW', 0
-uname232 db 'LoadAcceleratorsW', 0
-uname233 db 'LoadBitmapW', 0
-uname234 db 'LoadCursorW', 0
-uname235 db 'LoadIconW', 0
-uname236 db 'LoadImageW', 0
-uname237 db 'LoadLibraryExW', 0
-uname238 db 'LoadLibraryW', 0
-uname239 db 'LoadMenuIndirectW', 0
-uname240 db 'LoadMenuW', 0
-uname241 db 'LookupIconIdFromDirectory', 0
-uname242 db 'LookupIconIdFromDirectoryEx', 0
-uname243 db 'LookupPrivilegeValueA', 0
-uname244 db 'LookupPrivilegeValueW', 0
-uname245 db 'MapVirtualKeyExW', 0
-uname246 db 'MapVirtualKeyW', 0
-uname247 db 'MessageBoxExW', 0
-uname248 db 'MessageBoxIndirectW', 0
-uname249 db 'MessageBoxW', 0
-uname250 db 'ModifyMenuW', 0
-uname251 db 'MoveFileExA', 0
-uname252 db 'MoveFileExW', 0
-uname253 db 'MoveFileW', 0
-uname254 db 'MsgWaitForMultipleObjects', 0
-uname255 db 'OemToCharBuffW', 0
-uname256 db 'OemToCharW', 0
-uname257 db 'OpenEventA', 0
-uname258 db 'OpenEventW', 0
-uname259 db 'OpenFileMappingW', 0
-uname260 db 'OpenProcessToken', 0
-uname261 db 'OpenSemaphoreA', 0
-uname262 db 'OpenSemaphoreW', 0
-uname263 db 'OpenThreadToken', 0
-uname264 db 'OutputDebugStringW', 0
-uname265 db 'PageSetupDlgW', 0
-uname266 db 'PeekConsoleInputA', 0
-uname267 db 'PeekConsoleInputW', 0
-uname268 db 'PeekMessageW', 0
-uname269 db 'PostMessageW', 0
-uname270 db 'PostThreadMessageW', 0
-uname271 db 'PrintDlgW', 0
-uname272 db 'PulseEvent', 0
-uname273 db 'ReadConsoleA', 0
-uname274 db 'ReadConsoleInputA', 0
-uname275 db 'ReadConsoleInputW', 0
-uname276 db 'ReadConsoleOutputA', 0
-uname277 db 'ReadConsoleOutputAttribute', 0
-uname278 db 'ReadConsoleOutputCharacterA', 0
-uname279 db 'ReadConsoleOutputW', 0
-uname280 db 'ReadConsoleW', 0
-uname281 db 'RegCreateKeyExW', 0
-uname282 db 'RegCreateKeyW', 0
-uname283 db 'RegDeleteKeyW', 0
-uname284 db 'RegDeleteValueA', 0
-uname285 db 'RegDeleteValueW', 0
-uname286 db 'RegEnumKeyExA', 0
-uname287 db 'RegEnumKeyExW', 0
-uname288 db 'RegEnumKeyW', 0
-uname289 db 'RegEnumValueA', 0
-uname290 db 'RegEnumValueW', 0
-uname291 db 'RegFlushKey', 0
-uname292 db 'RegNotifyChangeKeyValue', 0
-uname293 db 'RegOpenKeyExW', 0
-uname294 db 'RegOpenKeyW', 0
-uname295 db 'RegQueryInfoKeyA', 0
-uname296 db 'RegQueryInfoKeyW', 0
-uname297 db 'RegQueryValueExW', 0
-uname298 db 'RegQueryValueW', 0
-uname299 db 'RegSetKeySecurity', 0
-uname300 db 'RegSetValueExW', 0
-uname301 db 'RegSetValueW', 0
-uname302 db 'RegisterClassExW', 0
-uname303 db 'RegisterClassW', 0
-uname304 db 'RegisterClipboardFormatW', 0
-uname305 db 'RegisterWindowMessageW', 0
-uname306 db 'ReleaseSemaphore', 0
-uname307 db 'RemoveDirectoryW', 0
-uname308 db 'RemoveFontResourceW', 0
-uname309 db 'RemovePropW', 0
-uname310 db 'ReplaceTextW', 0
-uname311 db 'ResetDCW', 0
-uname312 db 'ResetEvent', 0
-uname313 db 'ResumeThread', 0
-uname314 db 'ScrollConsoleScreenBufferA', 0
-uname315 db 'ScrollConsoleScreenBufferW', 0
-uname316 db 'SearchPathW', 0
-uname317 db 'SendDlgItemMessageW', 0
-uname318 db 'SendMessageCallbackW', 0
-uname319 db 'SendMessageTimeoutW', 0
-uname320 db 'SendMessageW', 0
-uname321 db 'SendNotifyMessageW', 0
-uname322 db 'SetClassLongW', 0
-uname323 db 'SetConsoleActiveScreenBuffer', 0
-uname324 db 'SetConsoleCP', 0
-uname325 db 'SetConsoleCtrlHandler', 0
-uname326 db 'SetConsoleCursorInfo', 0
-uname327 db 'SetConsoleCursorPosition', 0
-uname328 db 'SetConsoleMode', 0
-uname329 db 'SetConsoleOutputCP', 0
-uname330 db 'SetConsoleScreenBufferSize', 0
-uname331 db 'SetConsoleTextAttribute', 0
-uname332 db 'SetConsoleTitleA', 0
-uname333 db 'SetConsoleTitleW', 0
-uname334 db 'SetConsoleWindowInfo', 0
-uname335 db 'SetCurrentDirectoryW', 0
-uname336 db 'SetDlgItemTextW', 0
-uname337 db 'SetEnvironmentVariableW', 0
-uname338 db 'SetEvent', 0
-uname339 db 'SetFileAttributesW', 0
-uname340 db 'SetMenuItemInfoW', 0
-uname341 db 'SetPriorityClass', 0
-uname342 db 'SetPropW', 0
-uname343 db 'SetThreadPriority', 0
-uname344 db 'SetWindowLongW', 0
-uname345 db 'SetWindowsHookExW', 0
-uname346 db 'SetWindowsHookW', 0
-uname347 db 'SleepEx', 0
-uname348 db 'StartDocW', 0
-uname349 db 'SuspendThread', 0
-uname350 db 'SystemParametersInfoW', 0
-uname351 db 'TabbedTextOutW', 0
-uname352 db 'TerminateProcess', 0
-uname353 db 'TerminateThread', 0
-uname354 db 'TileChildWindows', 0
-uname355 db 'TileWindows', 0
-uname356 db 'TranslateAcceleratorW', 0
-uname357 db 'UnregisterClassW', 0
-uname358 db 'VkKeyScanExW', 0
-uname359 db 'VkKeyScanW', 0
-uname360 db 'WNetCloseEnum', 0
-uname361 db 'WNetConnectionDialog', 0
-uname362 db 'WNetConnectionDialog2', 0
-uname363 db 'WNetDisconnectDialog', 0
-uname364 db 'WNetDisconnectDialog2', 0
-uname365 db 'WNetEnumResourceW', 0
-uname366 db 'WNetFormatNetworkNameW', 0
-uname367 db 'WNetGetConnection2W', 0
-uname368 db 'WNetGetConnectionW', 0
-uname369 db 'WNetGetDirectoryTypeW', 0
-uname370 db 'WNetGetLastErrorW', 0
-uname371 db 'WNetGetPropertyTextW', 0
-uname372 db 'WNetOpenEnumW', 0
-uname373 db 'WNetPropertyDialogW', 0
-uname374 db 'WNetRestoreConnection', 0
-uname375 db 'WaitForMultipleObjects', 0
-uname376 db 'WaitForMultipleObjectsEx', 0
-uname377 db 'WaitForSingleObjectEx', 0
-uname378 db 'WinHelpW', 0
-uname379 db 'WriteConsoleA', 0
-uname380 db 'WriteConsoleOutputA', 0
-uname381 db 'WriteConsoleOutputAttribute', 0
-uname382 db 'WriteConsoleOutputCharacterA', 0
-uname383 db 'WriteConsoleOutputCharacterW', 0
-uname384 db 'WriteConsoleOutputW', 0
-uname385 db 'WriteConsoleW', 0
-uname386 db 'WritePrivateProfileSectionW', 0
-uname387 db 'WritePrivateProfileStringW', 0
-uname388 db 'WritePrivateProfileStructA', 0
-uname389 db 'WritePrivateProfileStructW', 0
-uname390 db 'WriteProfileSectionW', 0
-uname391 db 'WriteProfileStringW', 0
-uname392 db 'lstrcpynW', 0
-uname393 db 'wsprintfW', 0
-uname394 db 'wvsprintfW', 0
+uname195 db 'H_DoDragDrop', 0
+uname196 db 'H_ExitCode', 0
+uname197 db 'H_ExitThread', 0
+uname198 db 'H_ExitWin', 0
+uname199 db 'H_GetMsg', 0
+uname200 db 'H_LongDone', 0
+uname201 db 'H_LongPath', 0
+uname202 db 'H_MenuData', 0
+uname203 db 'H_MenuEx', 0
+uname204 db 'H_PeekMsg', 0
+uname205 db 'H_PostQuit', 0
+uname206 db 'H_PostTM', 0
+uname207 db 'H_RButton', 0
+uname208 db 'H_RegCloseKey', 0
+uname209 db 'H_RegCreateKeyA', 0
+uname210 db 'H_RegCreateKeyExA', 0
+uname211 db 'H_RegDeleteKeyA', 0
+uname212 db 'H_RegDrop', 0
+uname213 db 'H_RegEnumKeyA', 0
+uname214 db 'H_RegNote', 0
+uname215 db 'H_RegOpenKeyA', 0
+uname216 db 'H_RegQueryValueA', 0
+uname217 db 'H_RegQueryValueExA', 0
+uname218 db 'H_RegSetValueA', 0
+uname219 db 'H_RegSetValueExA', 0
+uname220 db 'H_RegisterDragDrop', 0
+uname221 db 'H_RevokeDragDrop', 0
+uname222 db 'H_Sleep', 0
+uname223 db 'H_Wait', 0
+uname224 db 'H_WaitMsg', 0
+uname225 db 'H_WinOwn', 0
+uname226 db 'InsertMenuItemW', 0
+uname227 db 'InsertMenuW', 0
+uname228 db 'InternalGetWindowText', 0
+uname229 db 'IsCharLowerW', 0
+uname230 db 'IsCharUpperW', 0
+uname231 db 'IsDebuggerPresent', 0
+uname232 db 'IsDialogMessageW', 0
+uname233 db 'IsTextUnicode', 0
+uname234 db 'LCMapStringW', 0
+uname235 db 'LoadAcceleratorsW', 0
+uname236 db 'LoadBitmapW', 0
+uname237 db 'LoadCursorW', 0
+uname238 db 'LoadIconW', 0
+uname239 db 'LoadImageW', 0
+uname240 db 'LoadLibraryExW', 0
+uname241 db 'LoadLibraryW', 0
+uname242 db 'LoadMenuIndirectW', 0
+uname243 db 'LoadMenuW', 0
+uname244 db 'LookupIconIdFromDirectory', 0
+uname245 db 'LookupIconIdFromDirectoryEx', 0
+uname246 db 'LookupPrivilegeValueA', 0
+uname247 db 'LookupPrivilegeValueW', 0
+uname248 db 'MapVirtualKeyExW', 0
+uname249 db 'MapVirtualKeyW', 0
+uname250 db 'MessageBoxExW', 0
+uname251 db 'MessageBoxIndirectW', 0
+uname252 db 'MessageBoxW', 0
+uname253 db 'ModifyMenuW', 0
+uname254 db 'MoveFileExA', 0
+uname255 db 'MoveFileExW', 0
+uname256 db 'MoveFileW', 0
+uname257 db 'MsgWaitForMultipleObjects', 0
+uname258 db 'OemToCharBuffW', 0
+uname259 db 'OemToCharW', 0
+uname260 db 'OpenEventA', 0
+uname261 db 'OpenEventW', 0
+uname262 db 'OpenFileMappingW', 0
+uname263 db 'OpenProcessToken', 0
+uname264 db 'OpenSemaphoreA', 0
+uname265 db 'OpenSemaphoreW', 0
+uname266 db 'OpenThreadToken', 0
+uname267 db 'OutputDebugStringW', 0
+uname268 db 'PageSetupDlgW', 0
+uname269 db 'PeekConsoleInputA', 0
+uname270 db 'PeekConsoleInputW', 0
+uname271 db 'PeekMessageW', 0
+uname272 db 'PostMessageW', 0
+uname273 db 'PostThreadMessageW', 0
+uname274 db 'PrintDlgW', 0
+uname275 db 'PulseEvent', 0
+uname276 db 'ReadConsoleA', 0
+uname277 db 'ReadConsoleInputA', 0
+uname278 db 'ReadConsoleInputW', 0
+uname279 db 'ReadConsoleOutputA', 0
+uname280 db 'ReadConsoleOutputAttribute', 0
+uname281 db 'ReadConsoleOutputCharacterA', 0
+uname282 db 'ReadConsoleOutputW', 0
+uname283 db 'ReadConsoleW', 0
+uname284 db 'RegCreateKeyExW', 0
+uname285 db 'RegCreateKeyW', 0
+uname286 db 'RegDeleteKeyW', 0
+uname287 db 'RegDeleteValueA', 0
+uname288 db 'RegDeleteValueW', 0
+uname289 db 'RegEnumKeyExA', 0
+uname290 db 'RegEnumKeyExW', 0
+uname291 db 'RegEnumKeyW', 0
+uname292 db 'RegEnumValueA', 0
+uname293 db 'RegEnumValueW', 0
+uname294 db 'RegFlushKey', 0
+uname295 db 'RegNotifyChangeKeyValue', 0
+uname296 db 'RegOpenKeyExW', 0
+uname297 db 'RegOpenKeyW', 0
+uname298 db 'RegQueryInfoKeyA', 0
+uname299 db 'RegQueryInfoKeyW', 0
+uname300 db 'RegQueryValueExW', 0
+uname301 db 'RegQueryValueW', 0
+uname302 db 'RegSetKeySecurity', 0
+uname303 db 'RegSetValueExW', 0
+uname304 db 'RegSetValueW', 0
+uname305 db 'RegisterClassExW', 0
+uname306 db 'RegisterClassW', 0
+uname307 db 'RegisterClipboardFormatW', 0
+uname308 db 'RegisterWindowMessageW', 0
+uname309 db 'ReleaseSemaphore', 0
+uname310 db 'RemoveDirectoryW', 0
+uname311 db 'RemoveFontResourceW', 0
+uname312 db 'RemovePropW', 0
+uname313 db 'ReplaceTextW', 0
+uname314 db 'ResetDCW', 0
+uname315 db 'ResetEvent', 0
+uname316 db 'ResumeThread', 0
+uname317 db 'ScrollConsoleScreenBufferA', 0
+uname318 db 'ScrollConsoleScreenBufferW', 0
+uname319 db 'SearchPathW', 0
+uname320 db 'SendDlgItemMessageW', 0
+uname321 db 'SendMessageCallbackW', 0
+uname322 db 'SendMessageTimeoutW', 0
+uname323 db 'SendMessageW', 0
+uname324 db 'SendNotifyMessageW', 0
+uname325 db 'SetClassLongW', 0
+uname326 db 'SetConsoleActiveScreenBuffer', 0
+uname327 db 'SetConsoleCP', 0
+uname328 db 'SetConsoleCtrlHandler', 0
+uname329 db 'SetConsoleCursorInfo', 0
+uname330 db 'SetConsoleCursorPosition', 0
+uname331 db 'SetConsoleMode', 0
+uname332 db 'SetConsoleOutputCP', 0
+uname333 db 'SetConsoleScreenBufferSize', 0
+uname334 db 'SetConsoleTextAttribute', 0
+uname335 db 'SetConsoleTitleA', 0
+uname336 db 'SetConsoleTitleW', 0
+uname337 db 'SetConsoleWindowInfo', 0
+uname338 db 'SetCurrentDirectoryW', 0
+uname339 db 'SetDlgItemTextW', 0
+uname340 db 'SetEnvironmentVariableW', 0
+uname341 db 'SetEvent', 0
+uname342 db 'SetFileAttributesW', 0
+uname343 db 'SetMenuItemInfoW', 0
+uname344 db 'SetPriorityClass', 0
+uname345 db 'SetPropW', 0
+uname346 db 'SetThreadPriority', 0
+uname347 db 'SetWindowLongW', 0
+uname348 db 'SetWindowsHookExW', 0
+uname349 db 'SetWindowsHookW', 0
+uname350 db 'SleepEx', 0
+uname351 db 'StartDocW', 0
+uname352 db 'SuspendThread', 0
+uname353 db 'SystemParametersInfoW', 0
+uname354 db 'TabbedTextOutW', 0
+uname355 db 'TerminateProcess', 0
+uname356 db 'TerminateThread', 0
+uname357 db 'TileChildWindows', 0
+uname358 db 'TileWindows', 0
+uname359 db 'TranslateAcceleratorW', 0
+uname360 db 'UnregisterClassW', 0
+uname361 db 'VkKeyScanExW', 0
+uname362 db 'VkKeyScanW', 0
+uname363 db 'WNetCloseEnum', 0
+uname364 db 'WNetConnectionDialog', 0
+uname365 db 'WNetConnectionDialog2', 0
+uname366 db 'WNetDisconnectDialog', 0
+uname367 db 'WNetDisconnectDialog2', 0
+uname368 db 'WNetEnumResourceW', 0
+uname369 db 'WNetFormatNetworkNameW', 0
+uname370 db 'WNetGetConnection2W', 0
+uname371 db 'WNetGetConnectionW', 0
+uname372 db 'WNetGetDirectoryTypeW', 0
+uname373 db 'WNetGetLastErrorW', 0
+uname374 db 'WNetGetPropertyTextW', 0
+uname375 db 'WNetOpenEnumW', 0
+uname376 db 'WNetPropertyDialogW', 0
+uname377 db 'WNetRestoreConnection', 0
+uname378 db 'WaitForMultipleObjects', 0
+uname379 db 'WaitForMultipleObjectsEx', 0
+uname380 db 'WaitForSingleObjectEx', 0
+uname381 db 'WinHelpW', 0
+uname382 db 'WriteConsoleA', 0
+uname383 db 'WriteConsoleOutputA', 0
+uname384 db 'WriteConsoleOutputAttribute', 0
+uname385 db 'WriteConsoleOutputCharacterA', 0
+uname386 db 'WriteConsoleOutputCharacterW', 0
+uname387 db 'WriteConsoleOutputW', 0
+uname388 db 'WriteConsoleW', 0
+uname389 db 'WritePrivateProfileSectionW', 0
+uname390 db 'WritePrivateProfileStringW', 0
+uname391 db 'WritePrivateProfileStructA', 0
+uname392 db 'WritePrivateProfileStructW', 0
+uname393 db 'WriteProfileSectionW', 0
+uname394 db 'WriteProfileStringW', 0
+uname395 db 'lstrcpynW', 0
+uname396 db 'wsprintfW', 0
+uname397 db 'wvsprintfW', 0
 .code
 extrn _ulog_entry@8:near
 ulog0:
@@ -3168,6 +3183,15 @@ push 393
 jmp ulog_common
 ulog394:
 push 394
+jmp ulog_common
+ulog395:
+push 395
+jmp ulog_common
+ulog396:
+push 396
+jmp ulog_common
+ulog397:
+push 397
 jmp ulog_common
 ulog_common:
 pushad

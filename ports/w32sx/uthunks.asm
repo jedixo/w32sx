@@ -725,679 +725,679 @@ mov eax, 0002400B9h
 jmp udisp
 public _X_InsertMenuItemW@16
 _X_InsertMenuItemW@16:
-mov eax, 0001000DFh
+mov eax, 0001000E2h
 jmp udisp
 public _X_InsertMenuW@20
 _X_InsertMenuW@20:
-mov eax, 0001400E0h
+mov eax, 0001400E3h
 jmp udisp
 public _X_InternalGetWindowText@12
 _X_InternalGetWindowText@12:
-mov eax, 0000C00E1h
+mov eax, 0000C00E4h
 jmp udisp
 public _X_IsCharLowerW@4
 _X_IsCharLowerW@4:
-mov eax, 0000400E2h
+mov eax, 0000400E5h
 jmp udisp
 public _X_IsCharUpperW@4
 _X_IsCharUpperW@4:
-mov eax, 0000400E3h
+mov eax, 0000400E6h
 jmp udisp
 public _X_IsDebuggerPresent@0
 _X_IsDebuggerPresent@0:
-mov eax, 0000000E4h
+mov eax, 0000000E7h
 jmp udisp
 public _X_IsDialogMessageW@8
 _X_IsDialogMessageW@8:
-mov eax, 0000800E5h
+mov eax, 0000800E8h
 jmp udisp
 public _X_IsTextUnicode@12
 _X_IsTextUnicode@12:
-mov eax, 0000C00E6h
+mov eax, 0000C00E9h
 jmp udisp
 public _X_LCMapStringW@24
 _X_LCMapStringW@24:
-mov eax, 0001800E7h
+mov eax, 0001800EAh
 jmp udisp
 public _X_LoadAcceleratorsW@8
 _X_LoadAcceleratorsW@8:
-mov eax, 0000800E8h
+mov eax, 0000800EBh
 jmp udisp
 public _X_LoadBitmapW@8
 _X_LoadBitmapW@8:
-mov eax, 0000800E9h
+mov eax, 0000800ECh
 jmp udisp
 public _X_LoadCursorW@8
 _X_LoadCursorW@8:
-mov eax, 0000800EAh
+mov eax, 0000800EDh
 jmp udisp
 public _X_LoadIconW@8
 _X_LoadIconW@8:
-mov eax, 0000800EBh
+mov eax, 0000800EEh
 jmp udisp
 public _X_LoadImageW@24
 _X_LoadImageW@24:
-mov eax, 0001800ECh
+mov eax, 0001800EFh
 jmp udisp
 public _X_LoadLibraryExW@12
 _X_LoadLibraryExW@12:
-mov eax, 0000C00EDh
+mov eax, 0000C00F0h
 jmp udisp
 public _X_LoadLibraryW@4
 _X_LoadLibraryW@4:
-mov eax, 0000400EEh
+mov eax, 0000400F1h
 jmp udisp
 public _X_LoadMenuIndirectW@4
 _X_LoadMenuIndirectW@4:
-mov eax, 0000400EFh
+mov eax, 0000400F2h
 jmp udisp
 public _X_LoadMenuW@8
 _X_LoadMenuW@8:
-mov eax, 0000800F0h
+mov eax, 0000800F3h
 jmp udisp
 public _X_LookupIconIdFromDirectory@8
 _X_LookupIconIdFromDirectory@8:
-mov eax, 0000800F1h
+mov eax, 0000800F4h
 jmp udisp
 public _X_LookupIconIdFromDirectoryEx@20
 _X_LookupIconIdFromDirectoryEx@20:
-mov eax, 0001400F2h
+mov eax, 0001400F5h
 jmp udisp
 public _X_LookupPrivilegeValueA@12
 _X_LookupPrivilegeValueA@12:
-mov eax, 0000C00F3h
+mov eax, 0000C00F6h
 jmp udisp
 public _X_LookupPrivilegeValueW@12
 _X_LookupPrivilegeValueW@12:
-mov eax, 0000C00F4h
+mov eax, 0000C00F7h
 jmp udisp
 public _X_MapVirtualKeyExW@12
 _X_MapVirtualKeyExW@12:
-mov eax, 0000C00F5h
+mov eax, 0000C00F8h
 jmp udisp
 public _X_MapVirtualKeyW@8
 _X_MapVirtualKeyW@8:
-mov eax, 0000800F6h
+mov eax, 0000800F9h
 jmp udisp
 public _X_MessageBoxExW@20
 _X_MessageBoxExW@20:
-mov eax, 0001400F7h
+mov eax, 0001400FAh
 jmp udisp
 public _X_MessageBoxIndirectW@4
 _X_MessageBoxIndirectW@4:
-mov eax, 0000400F8h
+mov eax, 0000400FBh
 jmp udisp
 public _X_MessageBoxW@16
 _X_MessageBoxW@16:
-mov eax, 0001000F9h
+mov eax, 0001000FCh
 jmp udisp
 public _X_ModifyMenuW@20
 _X_ModifyMenuW@20:
-mov eax, 0001400FAh
+mov eax, 0001400FDh
 jmp udisp
 public _X_MoveFileExA@12
 _X_MoveFileExA@12:
-mov eax, 0000C00FBh
+mov eax, 0000C00FEh
 jmp udisp
 public _X_MoveFileExW@12
 _X_MoveFileExW@12:
-mov eax, 0000C00FCh
+mov eax, 0000C00FFh
 jmp udisp
 public _X_MoveFileW@8
 _X_MoveFileW@8:
-mov eax, 0000800FDh
+mov eax, 000080100h
 jmp udisp
 public _X_MsgWaitForMultipleObjects@20
 _X_MsgWaitForMultipleObjects@20:
-mov eax, 0001400FEh
+mov eax, 000140101h
 jmp udisp
 public _X_OemToCharBuffW@12
 _X_OemToCharBuffW@12:
-mov eax, 0000C00FFh
+mov eax, 0000C0102h
 jmp udisp
 public _X_OemToCharW@8
 _X_OemToCharW@8:
-mov eax, 000080100h
+mov eax, 000080103h
 jmp udisp
 public _X_OpenEventA@12
 _X_OpenEventA@12:
-mov eax, 0000C0101h
+mov eax, 0000C0104h
 jmp udisp
 public _X_OpenEventW@12
 _X_OpenEventW@12:
-mov eax, 0000C0102h
+mov eax, 0000C0105h
 jmp udisp
 public _X_OpenFileMappingW@12
 _X_OpenFileMappingW@12:
-mov eax, 0000C0103h
+mov eax, 0000C0106h
 jmp udisp
 public _X_OpenProcessToken@12
 _X_OpenProcessToken@12:
-mov eax, 0000C0104h
+mov eax, 0000C0107h
 jmp udisp
 public _X_OpenSemaphoreA@12
 _X_OpenSemaphoreA@12:
-mov eax, 0000C0105h
+mov eax, 0000C0108h
 jmp udisp
 public _X_OpenSemaphoreW@12
 _X_OpenSemaphoreW@12:
-mov eax, 0000C0106h
+mov eax, 0000C0109h
 jmp udisp
 public _X_OpenThreadToken@16
 _X_OpenThreadToken@16:
-mov eax, 000100107h
+mov eax, 00010010Ah
 jmp udisp
 public _X_OutputDebugStringW@4
 _X_OutputDebugStringW@4:
-mov eax, 000040108h
+mov eax, 00004010Bh
 jmp udisp
 public _X_PeekConsoleInputA@16
 _X_PeekConsoleInputA@16:
-mov eax, 00010010Ah
+mov eax, 00010010Dh
 jmp udisp
 public _X_PeekConsoleInputW@16
 _X_PeekConsoleInputW@16:
-mov eax, 00010010Bh
+mov eax, 00010010Eh
 jmp udisp
 public _X_PeekMessageW@20
 _X_PeekMessageW@20:
-mov eax, 00014010Ch
+mov eax, 00014010Fh
 jmp udisp
 public _X_PostMessageW@16
 _X_PostMessageW@16:
-mov eax, 00010010Dh
+mov eax, 000100110h
 jmp udisp
 public _X_PostThreadMessageW@16
 _X_PostThreadMessageW@16:
-mov eax, 00010010Eh
+mov eax, 000100111h
 jmp udisp
 public _X_PulseEvent@4
 _X_PulseEvent@4:
-mov eax, 000040110h
+mov eax, 000040113h
 jmp udisp
 public _X_ReadConsoleA@20
 _X_ReadConsoleA@20:
-mov eax, 000140111h
+mov eax, 000140114h
 jmp udisp
 public _X_ReadConsoleInputA@16
 _X_ReadConsoleInputA@16:
-mov eax, 000100112h
+mov eax, 000100115h
 jmp udisp
 public _X_ReadConsoleInputW@16
 _X_ReadConsoleInputW@16:
-mov eax, 000100113h
+mov eax, 000100116h
 jmp udisp
 public _X_ReadConsoleOutputA@20
 _X_ReadConsoleOutputA@20:
-mov eax, 000140114h
+mov eax, 000140117h
 jmp udisp
 public _X_ReadConsoleOutputAttribute@20
 _X_ReadConsoleOutputAttribute@20:
-mov eax, 000140115h
+mov eax, 000140118h
 jmp udisp
 public _X_ReadConsoleOutputCharacterA@20
 _X_ReadConsoleOutputCharacterA@20:
-mov eax, 000140116h
+mov eax, 000140119h
 jmp udisp
 public _X_ReadConsoleOutputW@20
 _X_ReadConsoleOutputW@20:
-mov eax, 000140117h
+mov eax, 00014011Ah
 jmp udisp
 public _X_ReadConsoleW@20
 _X_ReadConsoleW@20:
-mov eax, 000140118h
+mov eax, 00014011Bh
 jmp udisp
 public _X_RegCreateKeyExW@36
 _X_RegCreateKeyExW@36:
-mov eax, 000240119h
+mov eax, 00024011Ch
 jmp udisp
 public _X_RegCreateKeyW@12
 _X_RegCreateKeyW@12:
-mov eax, 0000C011Ah
+mov eax, 0000C011Dh
 jmp udisp
 public _X_RegDeleteKeyW@8
 _X_RegDeleteKeyW@8:
-mov eax, 00008011Bh
+mov eax, 00008011Eh
 jmp udisp
 public _X_RegDeleteValueA@8
 _X_RegDeleteValueA@8:
-mov eax, 00008011Ch
+mov eax, 00008011Fh
 jmp udisp
 public _X_RegDeleteValueW@8
 _X_RegDeleteValueW@8:
-mov eax, 00008011Dh
+mov eax, 000080120h
 jmp udisp
 public _X_RegEnumKeyExA@32
 _X_RegEnumKeyExA@32:
-mov eax, 00020011Eh
+mov eax, 000200121h
 jmp udisp
 public _X_RegEnumKeyExW@32
 _X_RegEnumKeyExW@32:
-mov eax, 00020011Fh
+mov eax, 000200122h
 jmp udisp
 public _X_RegEnumKeyW@16
 _X_RegEnumKeyW@16:
-mov eax, 000100120h
+mov eax, 000100123h
 jmp udisp
 public _X_RegEnumValueA@32
 _X_RegEnumValueA@32:
-mov eax, 000200121h
+mov eax, 000200124h
 jmp udisp
 public _X_RegEnumValueW@32
 _X_RegEnumValueW@32:
-mov eax, 000200122h
+mov eax, 000200125h
 jmp udisp
 public _X_RegFlushKey@4
 _X_RegFlushKey@4:
-mov eax, 000040123h
+mov eax, 000040126h
 jmp udisp
 public _X_RegNotifyChangeKeyValue@20
 _X_RegNotifyChangeKeyValue@20:
-mov eax, 000140124h
+mov eax, 000140127h
 jmp udisp
 public _X_RegOpenKeyExW@20
 _X_RegOpenKeyExW@20:
-mov eax, 000140125h
+mov eax, 000140128h
 jmp udisp
 public _X_RegOpenKeyW@12
 _X_RegOpenKeyW@12:
-mov eax, 0000C0126h
+mov eax, 0000C0129h
 jmp udisp
 public _X_RegQueryInfoKeyA@48
 _X_RegQueryInfoKeyA@48:
-mov eax, 000300127h
+mov eax, 00030012Ah
 jmp udisp
 public _X_RegQueryInfoKeyW@48
 _X_RegQueryInfoKeyW@48:
-mov eax, 000300128h
+mov eax, 00030012Bh
 jmp udisp
 public _X_RegQueryValueExW@24
 _X_RegQueryValueExW@24:
-mov eax, 000180129h
+mov eax, 00018012Ch
 jmp udisp
 public _X_RegQueryValueW@16
 _X_RegQueryValueW@16:
-mov eax, 00010012Ah
+mov eax, 00010012Dh
 jmp udisp
 public _X_RegSetKeySecurity@12
 _X_RegSetKeySecurity@12:
-mov eax, 0000C012Bh
+mov eax, 0000C012Eh
 jmp udisp
 public _X_RegSetValueExW@24
 _X_RegSetValueExW@24:
-mov eax, 00018012Ch
+mov eax, 00018012Fh
 jmp udisp
 public _X_RegSetValueW@20
 _X_RegSetValueW@20:
-mov eax, 00014012Dh
+mov eax, 000140130h
 jmp udisp
 public _X_RegisterClassExW@4
 _X_RegisterClassExW@4:
-mov eax, 00004012Eh
+mov eax, 000040131h
 jmp udisp
 public _X_RegisterClassW@4
 _X_RegisterClassW@4:
-mov eax, 00004012Fh
+mov eax, 000040132h
 jmp udisp
 public _X_RegisterClipboardFormatW@4
 _X_RegisterClipboardFormatW@4:
-mov eax, 000040130h
+mov eax, 000040133h
 jmp udisp
 public _X_RegisterWindowMessageW@4
 _X_RegisterWindowMessageW@4:
-mov eax, 000040131h
+mov eax, 000040134h
 jmp udisp
 public _X_ReleaseSemaphore@12
 _X_ReleaseSemaphore@12:
-mov eax, 0000C0132h
+mov eax, 0000C0135h
 jmp udisp
 public _X_RemoveDirectoryW@4
 _X_RemoveDirectoryW@4:
-mov eax, 000040133h
+mov eax, 000040136h
 jmp udisp
 public _X_RemoveFontResourceW@4
 _X_RemoveFontResourceW@4:
-mov eax, 000040134h
+mov eax, 000040137h
 jmp udisp
 public _X_RemovePropW@8
 _X_RemovePropW@8:
-mov eax, 000080135h
+mov eax, 000080138h
 jmp udisp
 public _X_ResetDCW@8
 _X_ResetDCW@8:
-mov eax, 000080137h
+mov eax, 00008013Ah
 jmp udisp
 public _X_ResetEvent@4
 _X_ResetEvent@4:
-mov eax, 000040138h
+mov eax, 00004013Bh
 jmp udisp
 public _X_ResumeThread@4
 _X_ResumeThread@4:
-mov eax, 000040139h
+mov eax, 00004013Ch
 jmp udisp
 public _X_ScrollConsoleScreenBufferA@20
 _X_ScrollConsoleScreenBufferA@20:
-mov eax, 00014013Ah
+mov eax, 00014013Dh
 jmp udisp
 public _X_ScrollConsoleScreenBufferW@20
 _X_ScrollConsoleScreenBufferW@20:
-mov eax, 00014013Bh
+mov eax, 00014013Eh
 jmp udisp
 public _X_SearchPathW@24
 _X_SearchPathW@24:
-mov eax, 00018013Ch
+mov eax, 00018013Fh
 jmp udisp
 public _X_SendDlgItemMessageW@20
 _X_SendDlgItemMessageW@20:
-mov eax, 00014013Dh
+mov eax, 000140140h
 jmp udisp
 public _X_SendMessageCallbackW@24
 _X_SendMessageCallbackW@24:
-mov eax, 00018013Eh
+mov eax, 000180141h
 jmp udisp
 public _X_SendMessageTimeoutW@28
 _X_SendMessageTimeoutW@28:
-mov eax, 0001C013Fh
+mov eax, 0001C0142h
 jmp udisp
 public _X_SendMessageW@16
 _X_SendMessageW@16:
-mov eax, 000100140h
+mov eax, 000100143h
 jmp udisp
 public _X_SendNotifyMessageW@16
 _X_SendNotifyMessageW@16:
-mov eax, 000100141h
+mov eax, 000100144h
 jmp udisp
 public _X_SetClassLongW@12
 _X_SetClassLongW@12:
-mov eax, 0000C0142h
+mov eax, 0000C0145h
 jmp udisp
 public _X_SetConsoleActiveScreenBuffer@4
 _X_SetConsoleActiveScreenBuffer@4:
-mov eax, 000040143h
+mov eax, 000040146h
 jmp udisp
 public _X_SetConsoleCP@4
 _X_SetConsoleCP@4:
-mov eax, 000040144h
+mov eax, 000040147h
 jmp udisp
 public _X_SetConsoleCtrlHandler@8
 _X_SetConsoleCtrlHandler@8:
-mov eax, 000080145h
+mov eax, 000080148h
 jmp udisp
 public _X_SetConsoleCursorInfo@8
 _X_SetConsoleCursorInfo@8:
-mov eax, 000080146h
+mov eax, 000080149h
 jmp udisp
 public _X_SetConsoleCursorPosition@8
 _X_SetConsoleCursorPosition@8:
-mov eax, 000080147h
+mov eax, 00008014Ah
 jmp udisp
 public _X_SetConsoleMode@8
 _X_SetConsoleMode@8:
-mov eax, 000080148h
+mov eax, 00008014Bh
 jmp udisp
 public _X_SetConsoleOutputCP@4
 _X_SetConsoleOutputCP@4:
-mov eax, 000040149h
+mov eax, 00004014Ch
 jmp udisp
 public _X_SetConsoleScreenBufferSize@8
 _X_SetConsoleScreenBufferSize@8:
-mov eax, 00008014Ah
+mov eax, 00008014Dh
 jmp udisp
 public _X_SetConsoleTextAttribute@8
 _X_SetConsoleTextAttribute@8:
-mov eax, 00008014Bh
+mov eax, 00008014Eh
 jmp udisp
 public _X_SetConsoleTitleA@4
 _X_SetConsoleTitleA@4:
-mov eax, 00004014Ch
+mov eax, 00004014Fh
 jmp udisp
 public _X_SetConsoleTitleW@4
 _X_SetConsoleTitleW@4:
-mov eax, 00004014Dh
+mov eax, 000040150h
 jmp udisp
 public _X_SetConsoleWindowInfo@12
 _X_SetConsoleWindowInfo@12:
-mov eax, 0000C014Eh
+mov eax, 0000C0151h
 jmp udisp
 public _X_SetCurrentDirectoryW@4
 _X_SetCurrentDirectoryW@4:
-mov eax, 00004014Fh
+mov eax, 000040152h
 jmp udisp
 public _X_SetDlgItemTextW@12
 _X_SetDlgItemTextW@12:
-mov eax, 0000C0150h
+mov eax, 0000C0153h
 jmp udisp
 public _X_SetEnvironmentVariableW@8
 _X_SetEnvironmentVariableW@8:
-mov eax, 000080151h
+mov eax, 000080154h
 jmp udisp
 public _X_SetEvent@4
 _X_SetEvent@4:
-mov eax, 000040152h
+mov eax, 000040155h
 jmp udisp
 public _X_SetFileAttributesW@8
 _X_SetFileAttributesW@8:
-mov eax, 000080153h
+mov eax, 000080156h
 jmp udisp
 public _X_SetMenuItemInfoW@16
 _X_SetMenuItemInfoW@16:
-mov eax, 000100154h
+mov eax, 000100157h
 jmp udisp
 public _X_SetPriorityClass@8
 _X_SetPriorityClass@8:
-mov eax, 000080155h
+mov eax, 000080158h
 jmp udisp
 public _X_SetPropW@12
 _X_SetPropW@12:
-mov eax, 0000C0156h
+mov eax, 0000C0159h
 jmp udisp
 public _X_SetThreadPriority@8
 _X_SetThreadPriority@8:
-mov eax, 000080157h
+mov eax, 00008015Ah
 jmp udisp
 public _X_SetWindowLongW@12
 _X_SetWindowLongW@12:
-mov eax, 0000C0158h
+mov eax, 0000C015Bh
 jmp udisp
 public _X_SetWindowsHookExW@16
 _X_SetWindowsHookExW@16:
-mov eax, 000100159h
+mov eax, 00010015Ch
 jmp udisp
 public _X_SetWindowsHookW@8
 _X_SetWindowsHookW@8:
-mov eax, 00008015Ah
+mov eax, 00008015Dh
 jmp udisp
 public _X_SleepEx@8
 _X_SleepEx@8:
-mov eax, 00008015Bh
+mov eax, 00008015Eh
 jmp udisp
 public _X_StartDocW@8
 _X_StartDocW@8:
-mov eax, 00008015Ch
+mov eax, 00008015Fh
 jmp udisp
 public _X_SuspendThread@4
 _X_SuspendThread@4:
-mov eax, 00004015Dh
+mov eax, 000040160h
 jmp udisp
 public _X_SystemParametersInfoW@16
 _X_SystemParametersInfoW@16:
-mov eax, 00010015Eh
+mov eax, 000100161h
 jmp udisp
 public _X_TabbedTextOutW@32
 _X_TabbedTextOutW@32:
-mov eax, 00020015Fh
+mov eax, 000200162h
 jmp udisp
 public _X_TerminateProcess@8
 _X_TerminateProcess@8:
-mov eax, 000080160h
+mov eax, 000080163h
 jmp udisp
 public _X_TerminateThread@8
 _X_TerminateThread@8:
-mov eax, 000080161h
+mov eax, 000080164h
 jmp udisp
 public _X_TileChildWindows@8
 _X_TileChildWindows@8:
-mov eax, 000080162h
+mov eax, 000080165h
 jmp udisp
 public _X_TileWindows@20
 _X_TileWindows@20:
-mov eax, 000140163h
+mov eax, 000140166h
 jmp udisp
 public _X_TranslateAcceleratorW@12
 _X_TranslateAcceleratorW@12:
-mov eax, 0000C0164h
+mov eax, 0000C0167h
 jmp udisp
 public _X_UnregisterClassW@8
 _X_UnregisterClassW@8:
-mov eax, 000080165h
+mov eax, 000080168h
 jmp udisp
 public _X_VkKeyScanExW@8
 _X_VkKeyScanExW@8:
-mov eax, 000080166h
+mov eax, 000080169h
 jmp udisp
 public _X_VkKeyScanW@4
 _X_VkKeyScanW@4:
-mov eax, 000040167h
+mov eax, 00004016Ah
 jmp udisp
 public _X_WNetCloseEnum@4
 _X_WNetCloseEnum@4:
-mov eax, 000040168h
+mov eax, 00004016Bh
 jmp udisp
 public _X_WNetConnectionDialog@8
 _X_WNetConnectionDialog@8:
-mov eax, 000080169h
+mov eax, 00008016Ch
 jmp udisp
 public _X_WNetConnectionDialog2@16
 _X_WNetConnectionDialog2@16:
-mov eax, 00010016Ah
+mov eax, 00010016Dh
 jmp udisp
 public _X_WNetDisconnectDialog@8
 _X_WNetDisconnectDialog@8:
-mov eax, 00008016Bh
+mov eax, 00008016Eh
 jmp udisp
 public _X_WNetDisconnectDialog2@16
 _X_WNetDisconnectDialog2@16:
-mov eax, 00010016Ch
+mov eax, 00010016Fh
 jmp udisp
 public _X_WNetEnumResourceW@16
 _X_WNetEnumResourceW@16:
-mov eax, 00010016Dh
+mov eax, 000100170h
 jmp udisp
 public _X_WNetFormatNetworkNameW@24
 _X_WNetFormatNetworkNameW@24:
-mov eax, 00018016Eh
+mov eax, 000180171h
 jmp udisp
 public _X_WNetGetConnection2W@12
 _X_WNetGetConnection2W@12:
-mov eax, 0000C016Fh
+mov eax, 0000C0172h
 jmp udisp
 public _X_WNetGetConnectionW@12
 _X_WNetGetConnectionW@12:
-mov eax, 0000C0170h
+mov eax, 0000C0173h
 jmp udisp
 public _X_WNetGetDirectoryTypeW@12
 _X_WNetGetDirectoryTypeW@12:
-mov eax, 0000C0171h
+mov eax, 0000C0174h
 jmp udisp
 public _X_WNetGetLastErrorW@20
 _X_WNetGetLastErrorW@20:
-mov eax, 000140172h
+mov eax, 000140175h
 jmp udisp
 public _X_WNetGetPropertyTextW@24
 _X_WNetGetPropertyTextW@24:
-mov eax, 000180173h
+mov eax, 000180176h
 jmp udisp
 public _X_WNetOpenEnumW@20
 _X_WNetOpenEnumW@20:
-mov eax, 000140174h
+mov eax, 000140177h
 jmp udisp
 public _X_WNetPropertyDialogW@20
 _X_WNetPropertyDialogW@20:
-mov eax, 000140175h
+mov eax, 000140178h
 jmp udisp
 public _X_WNetRestoreConnection@8
 _X_WNetRestoreConnection@8:
-mov eax, 000080176h
+mov eax, 000080179h
 jmp udisp
 public _X_WaitForMultipleObjects@16
 _X_WaitForMultipleObjects@16:
-mov eax, 000100177h
+mov eax, 00010017Ah
 jmp udisp
 public _X_WaitForMultipleObjectsEx@20
 _X_WaitForMultipleObjectsEx@20:
-mov eax, 000140178h
+mov eax, 00014017Bh
 jmp udisp
 public _X_WaitForSingleObjectEx@12
 _X_WaitForSingleObjectEx@12:
-mov eax, 0000C0179h
+mov eax, 0000C017Ch
 jmp udisp
 public _X_WinHelpW@16
 _X_WinHelpW@16:
-mov eax, 00010017Ah
+mov eax, 00010017Dh
 jmp udisp
 public _X_WriteConsoleA@20
 _X_WriteConsoleA@20:
-mov eax, 00014017Bh
+mov eax, 00014017Eh
 jmp udisp
 public _X_WriteConsoleOutputA@20
 _X_WriteConsoleOutputA@20:
-mov eax, 00014017Ch
+mov eax, 00014017Fh
 jmp udisp
 public _X_WriteConsoleOutputAttribute@20
 _X_WriteConsoleOutputAttribute@20:
-mov eax, 00014017Dh
+mov eax, 000140180h
 jmp udisp
 public _X_WriteConsoleOutputCharacterA@20
 _X_WriteConsoleOutputCharacterA@20:
-mov eax, 00014017Eh
+mov eax, 000140181h
 jmp udisp
 public _X_WriteConsoleOutputCharacterW@20
 _X_WriteConsoleOutputCharacterW@20:
-mov eax, 00014017Fh
+mov eax, 000140182h
 jmp udisp
 public _X_WriteConsoleOutputW@20
 _X_WriteConsoleOutputW@20:
-mov eax, 000140180h
+mov eax, 000140183h
 jmp udisp
 public _X_WriteConsoleW@20
 _X_WriteConsoleW@20:
-mov eax, 000140181h
+mov eax, 000140184h
 jmp udisp
 public _X_WritePrivateProfileSectionW@12
 _X_WritePrivateProfileSectionW@12:
-mov eax, 0000C0182h
+mov eax, 0000C0185h
 jmp udisp
 public _X_WritePrivateProfileStringW@16
 _X_WritePrivateProfileStringW@16:
-mov eax, 000100183h
+mov eax, 000100186h
 jmp udisp
 public _X_WritePrivateProfileStructA@20
 _X_WritePrivateProfileStructA@20:
-mov eax, 000140184h
+mov eax, 000140187h
 jmp udisp
 public _X_WritePrivateProfileStructW@20
 _X_WritePrivateProfileStructW@20:
-mov eax, 000140185h
+mov eax, 000140188h
 jmp udisp
 public _X_WriteProfileSectionW@8
 _X_WriteProfileSectionW@8:
-mov eax, 000080186h
+mov eax, 000080189h
 jmp udisp
 public _X_WriteProfileStringW@12
 _X_WriteProfileStringW@12:
-mov eax, 0000C0187h
+mov eax, 0000C018Ah
 jmp udisp
 public _X_lstrcpynW@12
 _X_lstrcpynW@12:
-mov eax, 0000C0188h
+mov eax, 0000C018Bh
 jmp udisp
 public _X_wsprintfW@0
 _X_wsprintfW@0:
-mov eax, 000000189h
+mov eax, 00000018Ch
 jmp udisp
 public _X_wvsprintfW@12
 _X_wvsprintfW@12:
-mov eax, 0000C018Ah
+mov eax, 0000C018Dh
 jmp udisp
 public _H_CSWait@4
 _H_CSWait@4:
@@ -1435,117 +1435,129 @@ public _H_DlgEx@24
 _H_DlgEx@24:
 mov eax, 0001800C2h
 jmp udisp
+public _H_DoDragDrop@16
+_H_DoDragDrop@16:
+mov eax, 0001000C3h
+jmp udisp
 public _H_ExitCode@8
 _H_ExitCode@8:
-mov eax, 0000800C3h
+mov eax, 0000800C4h
 jmp udisp
 public _H_ExitThread@4
 _H_ExitThread@4:
-mov eax, 0000400C4h
+mov eax, 0000400C5h
 jmp udisp
 public _H_ExitWin@4
 _H_ExitWin@4:
-mov eax, 0000400C5h
+mov eax, 0000400C6h
 jmp udisp
 public _H_GetMsg@16
 _H_GetMsg@16:
-mov eax, 0001000C6h
+mov eax, 0001000C7h
 jmp udisp
 public _H_LongDone@4
 _H_LongDone@4:
-mov eax, 0000400C7h
+mov eax, 0000400C8h
 jmp udisp
 public _H_LongPath@12
 _H_LongPath@12:
-mov eax, 0000C00C8h
+mov eax, 0000C00C9h
 jmp udisp
 public _H_MenuData@16
 _H_MenuData@16:
-mov eax, 0001000C9h
+mov eax, 0001000CAh
 jmp udisp
 public _H_MenuEx@4
 _H_MenuEx@4:
-mov eax, 0000400CAh
+mov eax, 0000400CBh
 jmp udisp
 public _H_PeekMsg@20
 _H_PeekMsg@20:
-mov eax, 0001400CBh
+mov eax, 0001400CCh
 jmp udisp
 public _H_PostQuit@4
 _H_PostQuit@4:
-mov eax, 0000400CCh
+mov eax, 0000400CDh
 jmp udisp
 public _H_PostTM@16
 _H_PostTM@16:
-mov eax, 0001000CDh
+mov eax, 0001000CEh
 jmp udisp
 public _H_RButton@4
 _H_RButton@4:
-mov eax, 0000400CEh
+mov eax, 0000400CFh
 jmp udisp
 public _H_RegCloseKey@4
 _H_RegCloseKey@4:
-mov eax, 0000400CFh
+mov eax, 0000400D0h
 jmp udisp
 public _H_RegCreateKeyA@12
 _H_RegCreateKeyA@12:
-mov eax, 0000C00D0h
+mov eax, 0000C00D1h
 jmp udisp
 public _H_RegCreateKeyExA@16
 _H_RegCreateKeyExA@16:
-mov eax, 0001000D1h
+mov eax, 0001000D2h
 jmp udisp
 public _H_RegDeleteKeyA@8
 _H_RegDeleteKeyA@8:
-mov eax, 0000800D2h
+mov eax, 0000800D3h
 jmp udisp
 public _H_RegDrop@8
 _H_RegDrop@8:
-mov eax, 0000800D3h
+mov eax, 0000800D4h
 jmp udisp
 public _H_RegEnumKeyA@16
 _H_RegEnumKeyA@16:
-mov eax, 0001000D4h
+mov eax, 0001000D5h
 jmp udisp
 public _H_RegNote@12
 _H_RegNote@12:
-mov eax, 0000C00D5h
+mov eax, 0000C00D6h
 jmp udisp
 public _H_RegOpenKeyA@12
 _H_RegOpenKeyA@12:
-mov eax, 0000C00D6h
+mov eax, 0000C00D7h
 jmp udisp
 public _H_RegQueryValueA@16
 _H_RegQueryValueA@16:
-mov eax, 0001000D7h
+mov eax, 0001000D8h
 jmp udisp
 public _H_RegQueryValueExA@20
 _H_RegQueryValueExA@20:
-mov eax, 0001400D8h
+mov eax, 0001400D9h
 jmp udisp
 public _H_RegSetValueA@20
 _H_RegSetValueA@20:
-mov eax, 0001400D9h
+mov eax, 0001400DAh
 jmp udisp
 public _H_RegSetValueExA@20
 _H_RegSetValueExA@20:
-mov eax, 0001400DAh
+mov eax, 0001400DBh
+jmp udisp
+public _H_RegisterDragDrop@8
+_H_RegisterDragDrop@8:
+mov eax, 0000800DCh
+jmp udisp
+public _H_RevokeDragDrop@4
+_H_RevokeDragDrop@4:
+mov eax, 0000400DDh
 jmp udisp
 public _H_Sleep@4
 _H_Sleep@4:
-mov eax, 0000400DBh
+mov eax, 0000400DEh
 jmp udisp
 public _H_Wait@8
 _H_Wait@8:
-mov eax, 0000800DCh
+mov eax, 0000800DFh
 jmp udisp
 public _H_WaitMsg@0
 _H_WaitMsg@0:
-mov eax, 0000000DDh
+mov eax, 0000000E0h
 jmp udisp
 public _H_WinOwn@4
 _H_WinOwn@4:
-mov eax, 0000400DEh
+mov eax, 0000400E1h
 jmp udisp
 udisp:
 mov edx, dword ptr fs:[18h]
