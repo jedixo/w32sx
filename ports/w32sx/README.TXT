@@ -253,3 +253,7 @@ GetDIBits (dibsect.c): Win32s's gives the bits of a device bitmap but leaves
 the colour table it used empty for 1 and 4 bits per pixel; W32SX fills in
 Windows 3.1's (black and white; the 16 VGA colours). NewShell's icon cache
 (ImageList_Write) had saved every icon black.
+
+Static controls of a Win32 program in a window that is not a dialog box get the
+face colour from the default WM_CTLCOLORSTATIC answer (Windows 95 / NT 4.0's;
+NewShell's pane titles were white).

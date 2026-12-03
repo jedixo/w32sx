@@ -272,3 +272,11 @@ pointer, or its nearest parent with a drop target of this process, gets
 DragEnter / DragOver / DragLeave / Drop; the drop source's QueryContinueDrag
 and GiveFeedback decide when to drop and which pointer to show (Windows 95's
 move, copy, link and no-entry pointers, drawn here: Windows 3.1 has none).
+
+Network enumeration (net.c): WNetOpenEnumW / WNetEnumResourceW have NT's
+hierarchy on WfW's LAN Manager API (NETAPI.DLL: NetServerEnum2, NetShareEnum,
+through W32SX16.DLL functions 10 and 11): RESOURCE_CONTEXT (this workgroup's
+computers; this computer alone while the workgroup has no browse list yet),
+RESOURCE_GLOBALNET (the network, its workgroups, a workgroup's computers, a
+computer's disk and printer shares), RESOURCE_CONNECTED (the connected
+drives). While C:\NETENUM.LOG exists, each WNetOpenEnumW is logged there.

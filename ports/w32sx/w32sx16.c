@@ -157,6 +157,62 @@ DWORD FAR PASCAL __loadds __export UTProc(BLOCK FAR *b, DWORD fn)
         b->ax = ((WORD (FAR PASCAL *)(HWND, WORD, LPSTR))p)((HWND)b->ax, 1, path[0] ? path : NULL);
         return 1;
     }
+    /* 10: the computers (or, type 80000000h, the workgroups) of a workgroup:
+       NetServerEnum2 (NETAPI.DLL, level 1); in: block->data the workgroup (none:
+       this computer's), block->cx:dx the server types, block->len the room;
+       out: records of 68 bytes (name 16, type 4, comment 48), their count in
+       block->bx, NetServerEnum2's result in block->ax.
+       11: a computer's shares: NetShareEnum (level 1); in: block->data
+       "\\NAME"; out: records of 64 bytes (name 13, pad 1, type 2, remark 48). */
+    if (fn == 10 || fn == 11) {
+        static HINSTANCE net;
+        static char buf[8192];
+        static char name[64];
+        unsigned short got = 0, total = 0, i, n = 0, rec = fn == 10 ? 68 : 64;
+        unsigned r;
+        FARPROC p;
+        if (!net) {
+            UINT em = SetErrorMode(SEM_NOOPENFILEERRORBOX);
+            net = LoadLibrary("NETAPI.DLL");
+            SetErrorMode(em);
+            if ((UINT)net < 32) { net = 0; return 0; }
+        }
+        _fmemcpy(name, b->data, sizeof name - 1);
+        name[sizeof name - 1] = 0;
+        if (fn == 10) {
+            if (!(p = GetProcAddress(net, "NETSERVERENUM2"))) return 0;
+            r = ((unsigned (FAR PASCAL *)(LPSTR, short, LPSTR, unsigned short, unsigned short FAR *, unsigned short FAR *,
+                                          unsigned long, LPSTR))p)(NULL, 1, buf, sizeof buf, &got, &total,
+                                                                  MAKELONG(b->dx, b->cx), name[0] ? name : NULL);
+        } else {
+            if (!(p = GetProcAddress(net, "NETSHAREENUM"))) return 0;
+            r = ((unsigned (FAR PASCAL *)(LPSTR, short, LPSTR, unsigned short, unsigned short FAR *, unsigned short FAR *))p)
+                (name[0] ? name : NULL, 1, buf, sizeof buf, &got, &total);       /* none: this computer's */
+        }
+        b->ax = (WORD)r;
+        if (r == 0 || r == 234) {                       /* NERR_Success, ERROR_MORE_DATA */
+            for (i = 0; i < got && (unsigned)(n + 1) * rec <= b->len && (unsigned)(n + 1) * rec <= BUFSZ; i++, n++) {
+                BYTE FAR *o = b->data + n * rec;
+                LPSTR cm;
+                _fmemset(o, 0, rec);
+                if (fn == 10) {                         /* server_info_1: name[16], major, minor, type, comment */
+                    BYTE *s = (BYTE *)buf + i * 26;
+                    _fmemcpy(o, s, 16); o[15] = 0;
+                    _fmemcpy(o + 16, s + 18, 4);
+                    cm = *(LPSTR FAR *)(s + 22);
+                    if (cm) _fstrncpy((LPSTR)o + 20, cm, 47);
+                } else {                                /* share_info_1: name[13], pad, type, remark */
+                    BYTE *s = (BYTE *)buf + i * 20;
+                    _fmemcpy(o, s, 13); o[12] = 0;
+                    _fmemcpy(o + 14, s + 14, 2);
+                    cm = *(LPSTR FAR *)(s + 16);
+                    if (cm) _fstrncpy((LPSTR)o + 16, cm, 47);
+                }
+            }
+        }
+        b->bx = n;
+        return 1;
+    }
     if (fn != 1 || b->len > BUFSZ) return 0;
     dos = (BYTE FAR *)MAKELP(dossel, 0);
     if (b->len) _fmemcpy(dos, b->data, b->len);

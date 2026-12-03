@@ -352,10 +352,15 @@ static BOOL face32(UINT m, LPARAM l, LRESULT *r)
     /* buttons: always, as Windows 95 does (an owner-drawn button is filled with
        this brush before WM_DRAWITEM; NT 4.0 Calculator draws only edges and
        text on it, so Windows 3.1's white made its buttons white). Statics:
-       only 32-bit controls, as Windows 3.1's dialogs stay white */
+       32-bit controls, and any static in a window that is not a dialog box (the
+       pane titles of NewShell's Explorer, "All Folders" and "Contents of",
+       were white); a Windows 3.1 control in a dialog stays white, as the
+       dialog does */
     if (m == WM_CTLCOLORSTATIC) {
+        HWND pa = GetParent((HWND)l);
         p = (DWORD)GetWindowLongA((HWND)l, GWL_WNDPROC);
-        if (!p || !VirtualQuery((LPCVOID)p, &mb, sizeof mb) || mb.Type != MEM_IMAGE) return FALSE;
+        if ((!pa || GetClassWord(pa, GCW_ATOM) == 0x8002) &&
+            (!p || !VirtualQuery((LPCVOID)p, &mb, sizeof mb) || mb.Type != MEM_IMAGE)) return FALSE;
     }
     c = GetSysColor(COLOR_BTNFACE);
     if (!br || brc != c) { if (br) DeleteObject(br); br = CreateSolidBrush(c); brc = c; }
